@@ -1,0 +1,65 @@
+# CSEN 503 Team Tasks
+
+## Adam — Frontend / UI
+
+- [x] Build the mobile-friendly chat screen, identity controls, status UI, bubbles, timestamps, and responsive layout.
+- [x] Provide `networkConnect`, `networkDisconnect`, and `networkSend` integration hooks.
+- [ ] Preserve UI behavior while Yassin replaces demo networking.
+- [ ] Verify frontend behavior with real messages after integration.
+
+## Adham — Server / Networking
+
+- [ ] Select an implementation approach with the team (**TBD**).
+- [ ] Create the laptop-hosted central server.
+- [ ] Accept and track multiple client connections.
+- [ ] Handle connect/disconnect events.
+- [ ] Receive, validate, and relay messages.
+- [ ] Document the local IP/port and firewall setup.
+- [ ] Expose real-time server metrics/statistics for monitoring and debugging.
+- [ ] Test reachability from phones on local Wi-Fi.
+
+## Yassin — Client Communication
+
+- [ ] Choose the client networking approach with Adham (**TBD**).
+- [ ] Replace Adam's demo `networkConnect(username)`, `networkDisconnect()`, and `networkSend(message)` implementations.
+- [ ] Deliver incoming messages to `window.receiveNetworkMessage(...)`.
+- [ ] Update the UI with `window.setConnectionState(false)` on connection loss.
+- [ ] Add agreed reconnect/error behavior (**TBD**).
+- [ ] Test from multiple phones.
+
+## Mohab — Protocols / Testing / Integration
+
+- [ ] Coordinate the message format with the team.
+- [ ] Resolve all protocol **TBD** decisions.
+- [ ] Define validation and malformed-message behavior.
+- [ ] Coordinate two application-layer protocol implementations/comparison (**TBD**).
+- [ ] Coordinate the selection and evaluation of two additional features (**TBD**).
+- [ ] Define three performance metrics and at least one additional-feature comparison (**TBD**).
+- [ ] Prepare the three-page bullet-point design report/PDF content.
+- [ ] Prepare simultaneous-client, disconnect, and error tests.
+- [ ] Coordinate integration testing and the TA demo flow.
+
+## Shared integration tasks
+
+- [ ] Agree on server language/framework and transport (**TBD**).
+- [ ] Agree on message types, required fields, and error behavior (**TBD**).
+- [ ] Integrate Yassin's real networking with Adam's UI hooks.
+- [ ] Verify server relay with at least two clients.
+- [ ] Record laptop IP, port, and Wi-Fi setup for the demo.
+- [ ] Select two additional features that fit the course requirements (**TBD**).
+- [ ] Collect performance results for three agreed metrics (**TBD**).
+- [ ] Review [docs/integration-plan.md](docs/integration-plan.md) before integration.
+
+## Final demo checklist
+
+- [ ] Laptop server starts cleanly.
+- [ ] Phones are on the same reachable local Wi-Fi.
+- [ ] Two or more clients connect successfully.
+- [ ] Messages appear in real time on other clients.
+- [ ] Sender names and timestamps display correctly.
+- [ ] Disconnect/reconnect or server-loss behavior is demonstrated.
+- [ ] Team can explain network, transport, and application layers.
+- [ ] Two application-layer protocol implementations/comparison are ready to explain.
+- [ ] Server metrics and two additional features are ready to demonstrate.
+- [ ] Three-page design report is prepared for upload/printing.
+- [ ] Backup hotspot/network plan is ready.
