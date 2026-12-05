@@ -20,7 +20,7 @@ Phone browser (client) ─┘
 - **Transport:** Clients maintain connections/sockets to the server.
 - **Application:** Clients and server exchange agreed message objects and handle connection events.
 
-Server language, transport choice, and protocol details are **TBD** until the team agrees.
+The baseline uses Node.js, WebSockets, and a local JSON data file. JSON and Compact share a message envelope and use distinct encodings.
 
 ## Team
 
@@ -34,12 +34,12 @@ Server language, transport choice, and protocol details are **TBD** until the te
 ## Expected message flow
 
 1. A user enters a username and connects to the laptop server.
-2. The client sends a provisional application message to the server.
+2. The client sends a message identifying its destination.
 3. The server validates and relays the message to connected clients.
 4. Receiving clients pass it to the UI, which displays sender, text, and timestamp.
 5. Disconnects or errors update the visible connection state.
 
-The provisional example appears in [docs/message-protocol.md](docs/message-protocol.md); it is not finalized.
+The integration contract appears in [docs/message-protocol.md](docs/message-protocol.md).
 
 ## Folder structure
 
@@ -60,14 +60,14 @@ Networks-Project-/
 - Agree on the message contract before wiring Yassin's networking implementation into the client.
 - Keep integration changes small and test them with multiple clients before merging to `main`.
 
-## Setup (placeholders)
+## Run the frontend preview
 
-1. Clone the repository and check out your branch.
-2. Configure the final server address and port (**TBD**).
-3. Connect demo phones to the same local Wi-Fi network.
-4. Verify each phone browser can reach the laptop's LAN IP and chosen port.
+1. From the repository root, run `node --test` and `node server/server.js` with Node.js 20 or newer.
+2. Open `http://localhost:3000` in Chrome. Use the HTTP address so the browser can load the JavaScript modules.
+3. Enter a username, click **Connect**, and choose a conversation. Until the networking adapter is installed, the app displays **Local preview** and simulates direct replies.
+4. For a phone check, connect the phone to the same Wi-Fi and open `http://<laptop-LAN-IP>:3000`.
 
-Adam's current frontend can be opened locally for UI/demo-networking checks; see [client/README.md](client/README.md). Production startup instructions will be added after Adham and Yassin choose the implementation.
+The team’s two extensions are **group chat** and **conversation export**. Export downloads a plain-text transcript of the messages loaded in the selected chat. See [the team handoff](docs/team-handoff.md).
 
 ## Local-network testing notes
 
@@ -96,6 +96,6 @@ The supplied course brief additionally requires the team to plan for:
 - a maximum three-page, bullet-point PDF design document (the README may be used as its source); and
 - meaningful GitHub contributions and oral-defense readiness from every team member.
 
-These are planning requirements only. Protocols, extra features, metric definitions, and report content remain **TBD** until the team selects and implements them.
+Use the team handoff to coordinate benchmarks and record results from the integrated app.
 
 See [docs/demo-checklist.md](docs/demo-checklist.md) for the run-of-show.

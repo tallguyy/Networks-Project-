@@ -19,6 +19,10 @@
 - [ ] Connect two clients with different usernames.
 - [ ] Send a message and show real-time arrival on another client.
 - [ ] Point out sender and timestamp.
+- [ ] Switch conversations, confirm the third phone does not receive a private message, and send a message with tabs, newlines, and Unicode.
+- [ ] Create a group with three members including its creator, send a message, and export the selected conversation.
+- [ ] Run a JSON client and a Compact client together and verify both exchange messages.
+- [ ] Toggle airplane mode on one phone, send to it, then restore Wi-Fi and check automatic delivery without duplicates.
 - [ ] Demonstrate agreed disconnect or connection-loss behavior.
 - [ ] Show or explain real-time server metrics/statistics.
 - [ ] Explain two application-layer protocol implementations and the selected additional features.

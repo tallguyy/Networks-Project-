@@ -28,3 +28,7 @@ export function composeMessage(sender, recipient, text, id, timestamp) {
   if (!sender || !recipient || !text.trim() || text.length > 4000) return null;
   return { type: "message", sender, recipient, text, id, timestamp };
 }
+
+export function transcriptText(messages) {
+  return messages.map(({ sender, timestamp, text }) => `[${timestamp ?? "Unknown time"}] ${sender}:\n${text}\n`).join("\n");
+}

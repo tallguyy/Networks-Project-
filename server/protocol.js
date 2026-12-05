@@ -12,18 +12,4 @@ export function validateEnvelope(message) {
   return null;
 }
 
-export function encodeFrame(message, protocol = "json") {
-  if (protocol === "compact") return `C1:${Buffer.from(JSON.stringify(message)).toString("base64url")}`;
-  return JSON.stringify({ ...message, protocol: "json" });
-}
-
-export function decodeFrame(frame, protocol = "json") {
-  if (typeof frame !== "string") throw new Error("Frame must be text.");
-  try {
-    return protocol === "compact" || frame.startsWith("C1:")
-      ? JSON.parse(Buffer.from(frame.slice(3), "base64url").toString("utf8"))
-      : JSON.parse(frame);
-  } catch {
-    throw new Error("Malformed protocol frame.");
-  }
-}
+export { encodeFrame, decodeFrame } from "../client/chat-codec.js";

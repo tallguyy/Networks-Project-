@@ -1,4 +1,4 @@
-import { composeMessage, conversationFor, createConversations } from "./chat-state.js";
+import { composeMessage, conversationFor, createConversations, transcriptText } from "./chat-state.js";
 
 const byId = id => document.getElementById(id);
 const usernameInput = byId("username");
@@ -20,6 +20,7 @@ function renderControls() {
   conversation.disabled = !username || !conversation.options.length;
   composer.disabled = byId("sendBtn").disabled = !connected || !selected;
   byId("groupPanel").hidden = !connected || !contacts.size;
+  byId("exportChat").disabled = !selected || !chats.messages(selected).length;
 }
 
 function renderConversations() {
@@ -70,6 +71,27 @@ function renderHistory() {
     messages.append(placeholder);
   }
   messages.scrollTop = messages.scrollHeight;
+  renderControls();
+}
+
+byId("exportChat").addEventListener("click", () => {
+  const log = chats.messages(selected);
+  if (!log.length) return;
+  const url = URL.createObjectURL(new Blob([transcriptText(log)], { type: "text/plain;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `chat-${selected.replace(/[^\p{L}\p{N}_-]/gu, "-")}.txt`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+function updateMetrics(data) {
+  for (const id of ["activeConnections", "deliveredMessages", "uptimeSeconds"]) {
+    const value = data?.[id];
+    byId(id).textContent = Number.isFinite(value) && value >= 0
+      ? `${value}${id === "uptimeSeconds" ? " s" : ""}`
+      : "—";
+  }
 }
 
 function selectConversation(key) {
@@ -88,6 +110,8 @@ function setConnectionState(value) {
   byId("statusText").textContent = connected ? "Connected" : "Disconnected";
   connectButton.textContent = connected ? "Disconnect" : "Connect";
   usernameInput.disabled = connected;
+  byId("protocol").disabled = connected;
+  if (!connected) updateMetrics(null);
   hint.textContent = connected ? `Connected as ${username} · ${window.chatTransport ? "Live" : "Local preview"}` : "Connect to send messages.";
   renderControls();
 }
@@ -144,7 +168,7 @@ const previewTransport = {
 };
 
 function transport() { return window.chatTransport ?? previewTransport; }
-async function networkConnect(name) { return transport().connect(name); }
+async function networkConnect(name, protocol) { return transport().connect(name, protocol); }
 async function networkDisconnect() { return transport().disconnect(); }
 async function networkSend(event) { return transport().send(event); }
 
@@ -153,6 +177,9 @@ Object.assign(window, {
   setConnectionState,
   setNetworkContacts,
   setNetworkGroups,
+  updateUsers: setNetworkContacts,
+  updateGroups: setNetworkGroups,
+  updateMetrics,
   receiveNetworkHistory(batch) { for (const message of batch) receiveNetworkMessage(message); }
 });
 
@@ -185,7 +212,9 @@ connectButton.addEventListener("click", async () => {
       renderHistory();
     }
     connectButton.textContent = "Connecting…";
-    if (await networkConnect(name) === false) throw new Error("Connection failed");
+    const protocol = byId("protocol").value;
+    byId("protocol").disabled = true;
+    if (await networkConnect(name, protocol) === false) throw new Error("Connection failed");
     setConnectionState(true);
   } catch {
     setConnectionState(false);
@@ -240,8 +269,8 @@ byId("groupForm").addEventListener("submit", async event => {
   const fields = new FormData(event.currentTarget);
   const name = byId("groupName").value.trim();
   const members = fields.getAll("members");
-  if (!name || !members.length || groups.has(`group:${name}`)) {
-    hint.textContent = "Choose a new group name and at least one member.";
+  if (!name || members.length < 2 || groups.has(`group:${name}`)) {
+    hint.textContent = "Choose a new group name and at least two other members.";
     return;
   }
   byId("createGroup").disabled = true;

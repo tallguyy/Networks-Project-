@@ -1,19 +1,43 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export class MessageStore {
+  #writes = Promise.resolve();
   constructor(file) { this.file = file; this.data = { messages: [], groups: {} }; }
   async load() {
     try { this.data = JSON.parse(await readFile(this.file, "utf8")); }
     catch (error) { if (error.code !== "ENOENT") throw error; await this.persist(); }
   }
-  async persist() { await mkdir(dirname(this.file), { recursive: true }); await writeFile(this.file, JSON.stringify(this.data, null, 2)); }
+  persist() {
+    const snapshot = JSON.stringify(this.data, null, 2);
+    const write = this.#writes.then(async () => {
+      await mkdir(dirname(this.file), { recursive: true });
+      const temporary = `${this.file}.tmp`;
+      await writeFile(temporary, snapshot);
+      await rename(temporary, this.file);
+    });
+    this.#writes = write.catch(() => {});
+    return write;
+  }
   async createGroup(name, owner, members) {
-    this.data.groups[name] = [...new Set([owner, ...members])];
+    if (typeof name !== "string" || !name.trim() || name.length > 24 || !Array.isArray(members)) return false;
+    if (Object.hasOwn(this.data.groups, name) || members.some(member => typeof member !== "string" || !member.trim())) return false;
+    const unique = [...new Set([owner, ...members])];
+    if (unique.length < 3) return false;
+    this.data.groups = { ...this.data.groups, [name]: unique };
     await this.persist();
+    return true;
+  }
+  groupsFor(username) {
+    return Object.entries(this.data.groups).filter(([, members]) => members.includes(username)).map(([name]) => name);
   }
   recipientsFor(message) {
-    if (message.recipient.startsWith("group:")) return (this.data.groups[message.recipient.slice(6)] || []).filter((name) => name !== message.sender);
+    if (message.recipient.startsWith("group:")) {
+      const group = message.recipient.slice(6);
+      if (!Object.hasOwn(this.data.groups, group)) return [];
+      const members = this.data.groups[group];
+      return members.includes(message.sender) ? members.filter(name => name !== message.sender) : [];
+    }
     return [message.recipient];
   }
   async saveMessage(message) {

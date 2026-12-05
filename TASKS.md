@@ -7,12 +7,13 @@
 - [x] Add a contact picker, separate direct/group conversations, unread indicators, and group creation UI.
 - [x] Preserve multiline text, tabs, and special characters in the composer.
 - [x] Provide roster, group, and history hooks for Yassin's transport.
+- [x] Add JSON/Compact selection, server metrics display, three-member group validation, and conversation export.
 - [ ] Preserve UI behavior while Yassin replaces demo networking.
 - [ ] Verify frontend behavior with real messages after integration.
 
 ## Adham — Server / Networking
 
-- [ ] Select an implementation approach with the team (**TBD**).
+- [x] Establish the Node.js and WebSocket baseline.
 - [ ] Create the laptop-hosted central server.
 - [ ] Accept and track multiple client connections.
 - [ ] Handle connect/disconnect events.
@@ -23,7 +24,7 @@
 
 ## Yassin — Client Communication
 
-- [ ] Choose the client networking approach with Adham (**TBD**).
+- [x] Define the WebSocket adapter contract and provide the shared codec.
 - [ ] Replace Adam's demo `networkConnect(username)`, `networkDisconnect()`, and `networkSend(message)` implementations.
 - [ ] Deliver incoming messages to `window.receiveNetworkMessage(...)`.
 - [ ] Update the UI with `window.setConnectionState(false)` on connection loss.
@@ -44,12 +45,12 @@
 
 ## Shared integration tasks
 
-- [ ] Agree on server language/framework and transport (**TBD**).
-- [ ] Agree on message types, required fields, and error behavior (**TBD**).
+- [x] Define the baseline stack and message events.
+- [ ] Finalize recipient acknowledgements and reconnect error behavior.
 - [ ] Integrate Yassin's real networking with Adam's UI hooks.
 - [ ] Verify server relay with at least two clients.
 - [ ] Record laptop IP, port, and Wi-Fi setup for the demo.
-- [ ] Select two additional features that fit the course requirements (**TBD**).
+- [x] Select group chat and conversation export as the two additional features.
 - [ ] Collect performance results for three agreed metrics (**TBD**).
 - [ ] Review [docs/integration-plan.md](docs/integration-plan.md) before integration.
 

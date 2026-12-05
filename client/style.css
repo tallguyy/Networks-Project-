@@ -58,4 +58,11 @@ select:focus-visible,textarea:focus-visible,button:focus-visible,summary:focus-v
 #createGroup{justify-self:start;padding:8px 12px}
 .empty-state{color:#94a3b8;text-align:center;font-size:.9rem}
 .message-text{overflow-wrap:anywhere}
+.identity-panel .protocol-label{display:inline-block;margin:10px 8px 0 0}
+#protocol{padding:5px 9px}
+.metrics-panel{margin-top:8px;color:#cbd5e1;font-size:.8rem}
+.metrics-panel summary{cursor:pointer}
+.metrics-panel dl{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 0}
+.metrics-panel dd{margin:2px 0;color:#fff}
+#exportChat{justify-self:start;padding:6px 10px;font-size:.8rem}
 @media (max-width:600px){.chat-app{height:100dvh}.composer{padding-bottom:max(14px,env(safe-area-inset-bottom))}}

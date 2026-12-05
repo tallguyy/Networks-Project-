@@ -27,7 +27,20 @@
           <input id="username" type="text" maxlength="24" placeholder="e.g. Adam" autocomplete="off" />
           <button id="connectBtn" type="button">Connect</button>
         </div>
+        <label class="protocol-label" for="protocol">Protocol</label>
+        <select id="protocol">
+          <option value="json">JSON</option>
+          <option value="compact">Compact</option>
+        </select>
         <p id="identityHint" class="hint" role="status">Enter a name, then connect.</p>
+        <details class="metrics-panel">
+          <summary>Server metrics</summary>
+          <dl>
+            <div><dt>Active connections</dt><dd id="activeConnections">—</dd></div>
+            <div><dt>Messages sent to sockets</dt><dd id="deliveredMessages">—</dd></div>
+            <div><dt>Uptime</dt><dd id="uptimeSeconds">—</dd></div>
+          </dl>
+        </details>
       </section>
       <section class="conversation-panel" aria-label="Conversations">
         <label for="conversation">Conversation</label>
@@ -37,10 +50,11 @@
           <form id="groupForm">
             <label for="groupName">Group name</label>
             <input id="groupName" maxlength="24" required>
-            <fieldset><legend>Choose members</legend><div id="groupMembers"></div></fieldset>
+            <fieldset><legend>Choose at least two other members</legend><div id="groupMembers"></div></fieldset>
             <button id="createGroup" type="submit">Create group</button>
           </form>
         </details>
+        <button id="exportChat" type="button" disabled>Export conversation</button>
       </section>
       <section id="messages" class="messages" role="log" aria-label="Chat history"></section>
       <form id="messageForm" class="composer">

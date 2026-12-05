@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { conversationFor, createConversations, composeMessage } from "../client/chat-state.js";
+import { conversationFor, createConversations, composeMessage, transcriptText } from "../client/chat-state.js";
+
+test("conversation exports preserve multiline content and include sender and date", () => {
+  assert.equal(transcriptText([{ sender: "Adam", timestamp: "2026-12-05T12:00:00Z", text: "hi\n\tthere" }]), "[2026-12-05T12:00:00Z] Adam:\nhi\n\tthere\n");
+});
 
 test("direct messages stay in separate logs and unrelated messages are rejected", () => {
   const chats = createConversations("Adam");

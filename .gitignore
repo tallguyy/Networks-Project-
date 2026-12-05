@@ -22,5 +22,4 @@ pnpm-debug.log*
 
 # Runtime data and performance output
 server/data/
-reports/*.pdf
 reports/*.csv
