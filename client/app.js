@@ -1,146 +1,263 @@
-const usernameInput=document.getElementById("username");
-const connectBtn=document.getElementById("connectBtn");
-const statusDot=document.getElementById("statusDot");
-const statusText=document.getElementById("statusText");
-const identityHint=document.getElementById("identityHint");
-const messages=document.getElementById("messages");
-const messageForm=document.getElementById("messageForm");
-const messageInput=document.getElementById("messageInput");
-const sendBtn=document.getElementById("sendBtn");
+import { composeMessage, conversationFor, createConversations } from "./chat-state.js";
 
-let connected=false;
-let currentUsername="";
+const byId = id => document.getElementById(id);
+const usernameInput = byId("username");
+const connectButton = byId("connectBtn");
+const conversation = byId("conversation");
+const composer = byId("messageInput");
+const messages = byId("messages");
+const hint = byId("identityHint");
+const contacts = new Map();
+const groups = new Set();
+const unread = new Map();
+const drafts = new Map();
+let username = "";
+let connected = false;
+let selected = "";
+let chats = createConversations("");
 
-function formatTime(value=new Date()){
-  return new Date(value).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+function renderControls() {
+  conversation.disabled = !username || !conversation.options.length;
+  composer.disabled = byId("sendBtn").disabled = !connected || !selected;
+  byId("groupPanel").hidden = !connected || !contacts.size;
 }
 
-function scrollToBottom(){messages.scrollTop=messages.scrollHeight}
-
-function addSystemMessage(text){
-  const wrapper=document.createElement("div");
-  wrapper.className="system-message";
-  const span=document.createElement("span");
-  span.textContent=text;
-  wrapper.appendChild(span);
-  messages.appendChild(wrapper);
-  scrollToBottom();
+function renderConversations() {
+  const options = [new Option("Choose a conversation", "")];
+  for (const [name, online] of contacts) {
+    options.push(new Option(`${name}${online ? " · Online" : " · Offline"}${unread.has(name) ? ` (${unread.get(name)} new)` : ""}`, name));
+  }
+  for (const key of groups) {
+    options.push(new Option(`${key.slice(6)} · Group${unread.has(key) ? ` (${unread.get(key)} new)` : ""}`, key));
+  }
+  conversation.replaceChildren(...options);
+  conversation.value = selected;
+  renderControls();
 }
 
-function addMessage({sender,text,timestamp,outgoing=false}){
-  const row=document.createElement("div");
-  row.className=`message-row ${outgoing?"outgoing":"incoming"}`;
-  const bubble=document.createElement("div");
-  bubble.className="message-bubble";
-  const meta=document.createElement("div");
-  meta.className="message-meta";
-  const senderEl=document.createElement("strong");
-  senderEl.textContent=sender;
-  const timeEl=document.createElement("span");
-  timeEl.textContent=formatTime(timestamp);
-  const textEl=document.createElement("p");
-  textEl.className="message-text";
-  textEl.textContent=text;
-  meta.append(senderEl,timeEl);
-  bubble.append(meta,textEl);
-  row.appendChild(bubble);
-  messages.appendChild(row);
-  scrollToBottom();
+function messageRow(message) {
+  const row = document.createElement("div");
+  row.className = `message-row ${message.sender === username ? "outgoing" : "incoming"}`;
+  const bubble = document.createElement("div");
+  bubble.className = "message-bubble";
+  const meta = document.createElement("div");
+  meta.className = "message-meta";
+  const sender = document.createElement("strong");
+  sender.textContent = message.sender;
+  const time = document.createElement("time");
+  const date = new Date(message.timestamp);
+  if (Number.isFinite(date.getTime())) {
+    time.dateTime = date.toISOString();
+    time.textContent = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+  const body = document.createElement("p");
+  body.className = "message-text";
+  body.textContent = message.text;
+  meta.append(sender, time);
+  bubble.append(meta, body);
+  row.append(bubble);
+  return row;
 }
 
-function setConnectionState(isConnected){
-  connected=isConnected;
-  statusDot.classList.toggle("connected",connected);
-  statusDot.classList.toggle("disconnected",!connected);
-  statusText.textContent=connected?"Connected":"Disconnected";
-  messageInput.disabled=!connected;
-  sendBtn.disabled=!connected;
-  connectBtn.textContent=connected?"Disconnect":"Connect";
-  usernameInput.disabled=connected;
-  identityHint.textContent=connected?`Connected as ${currentUsername}`:"Enter a name, then connect.";
-  if(connected)messageInput.focus();
+function renderHistory() {
+  messages.setAttribute("aria-label", selected ? `Chat history with ${selected.replace(/^group:/, "")}` : "Chat history");
+  const log = chats.messages(selected);
+  messages.replaceChildren(...log.map(messageRow));
+  if (!log.length) {
+    const placeholder = document.createElement("p");
+    placeholder.className = "empty-state";
+    placeholder.textContent = selected ? "No messages yet." : "Choose a contact or group to see its messages.";
+    messages.append(placeholder);
+  }
+  messages.scrollTop = messages.scrollHeight;
 }
 
-/* YASSIN REPLACES THESE THREE DEMO FUNCTIONS */
-async function networkConnect(username){
-  await new Promise(resolve=>setTimeout(resolve,250));
+function selectConversation(key) {
+  if (selected) drafts.set(selected, composer.value);
+  selected = key;
+  unread.delete(key);
+  composer.value = drafts.get(key) ?? "";
+  renderConversations();
+  renderHistory();
+}
+
+function setConnectionState(value) {
+  connected = Boolean(value);
+  byId("statusDot").classList.toggle("connected", connected);
+  byId("statusDot").classList.toggle("disconnected", !connected);
+  byId("statusText").textContent = connected ? "Connected" : "Disconnected";
+  connectButton.textContent = connected ? "Disconnect" : "Connect";
+  usernameInput.disabled = connected;
+  hint.textContent = connected ? `Connected as ${username} · ${window.chatTransport ? "Live" : "Local preview"}` : "Connect to send messages.";
+  renderControls();
+}
+
+function receiveNetworkMessage(message) {
+  if (!username || !message) return false;
+  // Older direct-message callers omitted recipient. Group traffic needs its group key.
+  const envelope = { ...message, recipient: message.recipient ?? username };
+  if (!chats.add(envelope)) return false;
+  const key = conversationFor(envelope, username);
+  if (key.startsWith("group:")) groups.add(key);
+  else if (!contacts.has(key)) contacts.set(key, false);
+  if (key === selected) {
+    renderHistory();
+  } else if (envelope.sender !== username) {
+    unread.set(key, (unread.get(key) ?? 0) + 1);
+  }
+  renderConversations();
   return true;
 }
-function networkDisconnect(){}
-function networkSend(message){
-  console.log("Outgoing network message:",message);
-  setTimeout(()=>{
-    receiveNetworkMessage({
-      sender:"Demo Client",
-      text:`Received: ${message.text}`,
-      timestamp:new Date().toISOString()
-    });
-  },700);
+
+function setNetworkContacts(roster) {
+  for (const name of contacts.keys()) contacts.set(name, false);
+  for (const { username: name, online } of roster) {
+    if (typeof name === "string" && name && name !== username && !name.startsWith("group:")) {
+      contacts.set(name, online === true);
+    }
+  }
+  renderConversations();
 }
 
-/* Yassin calls this when a real message arrives */
-function receiveNetworkMessage(message){
-  if(!message||!message.text)return;
-  addMessage({
-    sender:message.sender||"Unknown",
-    text:message.text,
-    timestamp:message.timestamp||new Date().toISOString(),
-    outgoing:false
-  });
+function setNetworkGroups(names) {
+  for (const name of names) if (typeof name === "string" && name) groups.add(`group:${name}`);
+  renderConversations();
 }
 
-window.receiveNetworkMessage=receiveNetworkMessage;
-window.setConnectionState=setConnectionState;
+function messageId() {
+  // crypto.randomUUID is unavailable on some plain-HTTP LAN origins.
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
 
-connectBtn.addEventListener("click",async()=>{
-  if(connected){
-    networkDisconnect();
-    setConnectionState(false);
-    addSystemMessage("Disconnected.");
-    return;
+const previewTransport = {
+  connect() {
+    setNetworkContacts(["Yassin", "Adham", "Mohab", "Adam"].map(name => ({ username: name, online: true })));
+    return true;
+  },
+  disconnect() {
+    setNetworkContacts([]);
+  },
+  send(event) {
+    if (event.type !== "message" || event.recipient.startsWith("group:")) return;
+    receiveNetworkMessage({ ...event, id: messageId(), sender: event.recipient, recipient: event.sender, text: `Preview reply:\n${event.text}` });
   }
+};
 
-  const name=usernameInput.value.trim();
-  if(!name){
-    identityHint.textContent="Enter your name first.";
-    usernameInput.focus();
-    return;
-  }
+function transport() { return window.chatTransport ?? previewTransport; }
+async function networkConnect(name) { return transport().connect(name); }
+async function networkDisconnect() { return transport().disconnect(); }
+async function networkSend(event) { return transport().send(event); }
 
-  connectBtn.disabled=true;
-  connectBtn.textContent="Connecting...";
+Object.assign(window, {
+  receiveNetworkMessage,
+  setConnectionState,
+  setNetworkContacts,
+  setNetworkGroups,
+  receiveNetworkHistory(batch) { for (const message of batch) receiveNetworkMessage(message); }
+});
 
-  try{
-    currentUsername=name;
-    const ok=await networkConnect(currentUsername);
-    if(!ok)throw new Error("Connection failed");
+connectButton.addEventListener("click", async () => {
+  connectButton.disabled = true;
+  try {
+    if (connected) {
+      await networkDisconnect();
+      setConnectionState(false);
+      return;
+    }
+    const name = usernameInput.value.trim();
+    if (!name || name.startsWith("group:")) {
+      hint.textContent = "Enter a username that does not begin with group:.";
+      usernameInput.focus();
+      return;
+    }
+    if (name !== username) {
+      contacts.clear();
+      groups.clear();
+      unread.clear();
+      drafts.clear();
+      username = name;
+      chats = createConversations(name);
+      selected = "";
+      composer.value = "";
+      byId("groupForm").reset();
+      byId("groupPanel").open = false;
+      renderConversations();
+      renderHistory();
+    }
+    connectButton.textContent = "Connecting…";
+    if (await networkConnect(name) === false) throw new Error("Connection failed");
     setConnectionState(true);
-    addSystemMessage(`${currentUsername} joined the chat.`);
-  }catch(e){
-    currentUsername="";
+  } catch {
     setConnectionState(false);
-    identityHint.textContent="Could not connect to the server.";
-  }finally{
-    connectBtn.disabled=false;
+    hint.textContent = "Could not complete the connection action. Try again.";
+  } finally {
+    connectButton.disabled = false;
   }
 });
 
-messageForm.addEventListener("submit",event=>{
+conversation.addEventListener("change", () => selectConversation(conversation.value));
+byId("messageForm").addEventListener("submit", async event => {
   event.preventDefault();
-  if(!connected)return;
-
-  const text=messageInput.value.trim();
-  if(!text)return;
-
-  const message={
-    type:"message",
-    sender:currentUsername,
-    text,
-    timestamp:new Date().toISOString()
-  };
-
-  addMessage({...message,outgoing:true});
-  networkSend(message);
-  messageInput.value="";
-  messageInput.focus();
+  if (!connected) return;
+  const key = selected;
+  const profile = chats;
+  const message = composeMessage(username, key, composer.value, messageId(), new Date().toISOString());
+  if (!message) return;
+  composer.value = "";
+  drafts.delete(key);
+  try {
+    await networkSend(message);
+    if (profile === chats) receiveNetworkMessage(message);
+  } catch {
+    if (profile !== chats) return;
+    hint.textContent = "Message could not be sent.";
+    const currentDraft = selected === key ? composer.value : drafts.get(key);
+    const restored = currentDraft ? `${message.text}\n${currentDraft}` : message.text;
+    if (selected === key) composer.value = restored;
+    else drafts.set(key, restored);
+  }
 });
+
+byId("groupPanel").addEventListener("toggle", () => {
+  if (!byId("groupPanel").open) return;
+  const members = byId("groupMembers");
+  members.replaceChildren();
+  for (const name of contacts.keys()) {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "members";
+    checkbox.value = name;
+    label.append(checkbox, document.createTextNode(name));
+    members.append(label);
+  }
+});
+
+byId("groupForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!connected) return;
+  const profile = chats;
+  const fields = new FormData(event.currentTarget);
+  const name = byId("groupName").value.trim();
+  const members = fields.getAll("members");
+  if (!name || !members.length || groups.has(`group:${name}`)) {
+    hint.textContent = "Choose a new group name and at least one member.";
+    return;
+  }
+  byId("createGroup").disabled = true;
+  try {
+    await networkSend({ type: "group.create", name, members });
+    if (profile !== chats) return;
+    setNetworkGroups([name]);
+    selectConversation(`group:${name}`);
+    byId("groupPanel").open = false;
+    byId("groupForm").reset();
+  } catch {
+    if (profile === chats) hint.textContent = "Could not create the group. Try again.";
+  } finally {
+    byId("createGroup").disabled = false;
+  }
+});
+
+renderConversations();
+renderHistory();

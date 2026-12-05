@@ -1,52 +1,33 @@
-# Adam Frontend - CSEN 503 Messaging Project
+# Messenger frontend
 
-## Adam's part
-Frontend / UI for the mobile-friendly client.
+Run `node server/server.js` from the repository root and open
+`http://localhost:3000`. For a UI-only preview, any local static web
+server serving this directory also works. The app uses browser modules.
 
-## Already implemented
-- Username input
-- Connect/disconnect UI
-- Connection status
-- Incoming/outgoing chat bubbles
-- Timestamps
-- Send box/button
-- Auto-scroll
-- Responsive phone layout
-- Fake replies so Adam can test without the real server
-- Integration hooks for Yassin
+Connect as Adam to preview sample contacts. Start a direct conversation,
+switch contacts to check separate histories and drafts, and create a group
+by selecting members. Enter inserts a newline. Use **Send** to submit.
+The preview simulates direct replies and keeps conversation history for the
+current page session.
 
-## Test it
-Open `index.html`, enter `Adam`, press Connect, and send messages.
+## Yassin's adapter
 
-## Yassin integration
-Replace these functions in `app.js`:
-- `networkConnect(username)`
-- `networkDisconnect()`
-- `networkSend(message)`
+Install `window.chatTransport = { connect, disconnect, send }` before the
+user connects. Without an adapter, the connection status identifies the
+session as a local preview. The frontend calls:
 
-When a real server message arrives, call:
+- `connect(username)` and waits for the session to be accepted. Reject or return `false` on failure.
+- `disconnect()` to close the session and cancel retries.
+- `send(event)` with a `message` envelope or a `group.create` event. Reject on failure. For messages, resolve when your queue has accepted responsibility for retries or the server confirms acceptance. For group creation, resolve when the server confirms creation.
 
-```js
-window.receiveNetworkMessage({
-  sender: "Mohab",
-  text: "hello",
-  timestamp: new Date().toISOString()
-});
-```
+Call these UI hooks from the adapter:
 
-If the connection drops:
+- `setNetworkContacts([{ username: "Yassin", online: true }])` for a complete roster snapshot. Contacts omitted from later snapshots remain available as offline conversations.
+- `setNetworkGroups(["Study group"])` with confirmed memberships. Use `group:Study group` as the recipient in message envelopes.
+- `receiveNetworkMessage({ id, sender, recipient, text, timestamp })` for live deliveries and `receiveNetworkHistory(envelopes)` for restored history. Include the original message IDs and sender/recipient on replay. Previously shown IDs from the same sender in a conversation are skipped.
+- `setConnectionState(false)` when disconnected and `setConnectionState(true)` after reconnecting the same identity. The UI retains the current session's history and drafts on connection loss. A different username starts a clean UI session.
 
-```js
-window.setConnectionState(false);
-```
-
-## Suggested message structure
-
-```json
-{
-  "type": "message",
-  "sender": "Adam",
-  "text": "Hello",
-  "timestamp": "2026-12-01T01:20:00.000Z"
-}
-```
+See [the protocol contract](../docs/message-protocol.md) for envelope details.
+Transport, server authorization of groups, and cross-device persistence are
+integration work. Use the preview for UI checks and repeat them on phones
+once the adapter is connected.

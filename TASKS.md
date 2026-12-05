@@ -4,6 +4,9 @@
 
 - [x] Build the mobile-friendly chat screen, identity controls, status UI, bubbles, timestamps, and responsive layout.
 - [x] Provide `networkConnect`, `networkDisconnect`, and `networkSend` integration hooks.
+- [x] Add a contact picker, separate direct/group conversations, unread indicators, and group creation UI.
+- [x] Preserve multiline text, tabs, and special characters in the composer.
+- [x] Provide roster, group, and history hooks for Yassin's transport.
 - [ ] Preserve UI behavior while Yassin replaces demo networking.
 - [ ] Verify frontend behavior with real messages after integration.
 

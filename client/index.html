@@ -27,20 +27,29 @@
           <input id="username" type="text" maxlength="24" placeholder="e.g. Adam" autocomplete="off" />
           <button id="connectBtn" type="button">Connect</button>
         </div>
-        <p id="identityHint" class="hint">Enter a name, then connect.</p>
+        <p id="identityHint" class="hint" role="status">Enter a name, then connect.</p>
       </section>
-
-      <section id="messages" class="messages" aria-live="polite" aria-label="Chat messages">
-        <div class="system-message"><span>Welcome. Connect to start chatting.</span></div>
+      <section class="conversation-panel" aria-label="Conversations">
+        <label for="conversation">Conversation</label>
+        <select id="conversation" disabled></select>
+        <details id="groupPanel" hidden>
+          <summary>New group</summary>
+          <form id="groupForm">
+            <label for="groupName">Group name</label>
+            <input id="groupName" maxlength="24" required>
+            <fieldset><legend>Choose members</legend><div id="groupMembers"></div></fieldset>
+            <button id="createGroup" type="submit">Create group</button>
+          </form>
+        </details>
       </section>
-
+      <section id="messages" class="messages" role="log" aria-label="Chat history"></section>
       <form id="messageForm" class="composer">
-        <input id="messageInput" type="text" maxlength="500" placeholder="Type a message..." autocomplete="off" disabled />
+        <textarea id="messageInput" aria-label="Message" rows="2" maxlength="4000" placeholder="Type a message…" disabled></textarea>
         <button id="sendBtn" type="submit" disabled>Send</button>
       </form>
     </section>
   </main>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
