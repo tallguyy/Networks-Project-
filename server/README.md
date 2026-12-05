@@ -1,6 +1,6 @@
 # Server Area
 
-This folder is reserved for Adham's central laptop-hosted server.
+This folder contains the central laptop-hosted Node.js server.
 
 ## Responsibilities
 
@@ -12,8 +12,19 @@ This folder is reserved for Adham's central laptop-hosted server.
 - Handle malformed messages and connection errors.
 - Document local Wi-Fi address, port, startup command, and firewall requirements.
 
-## Before implementation
+## Run locally
 
-The team must still agree on the server language/framework, transport mechanism, connection lifecycle, and final protocol. These are **TBD** and should be recorded in `docs/` before implementation locks them in.
+1. Install Node.js 20 or later.
+2. From the repository root, run `node server/server.js`.
+3. On the laptop, open `http://localhost:3000`.
+4. On phones connected to the same Wi-Fi, open `http://<laptop-LAN-IP>:3000`.
 
-Keep the first version small: it needs reliable course-demo behavior, not production-scale deployment.
+The server uses only Node built-ins, so no package installation is required. It stores message history in `server/data/messages.json`, which must stay uncommitted.
+
+## Current support
+
+- Static serving of the client over local Wi-Fi.
+- Raw WebSocket connections with JSON and compact application protocols.
+- Direct and group message routing.
+- File-backed offline-message delivery.
+- ACKs, message IDs, ping/pong heartbeats, and live active-connection/message metrics frames.
