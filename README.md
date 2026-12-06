@@ -67,7 +67,7 @@ Networks-Project-/
 3. Enter a username, click **Connect**, and choose a conversation. Until the networking adapter is installed, the app displays **Local preview** and simulates direct replies.
 4. For a phone check, connect the phone to the same Wi-Fi and open `http://<laptop-LAN-IP>:3000`.
 
-The team’s two extensions are **group chat** and **conversation export**. Export downloads a plain-text transcript of the messages loaded in the selected chat. See [the team handoff](docs/team-handoff.md).
+The team’s two extensions are **group chat** and **user registration with persistent storage**. Users register and log in with hashed passwords, keep accepted messages across server restarts, and retrieve full message history across devices. See [the team handoff](docs/team-handoff.md).
 
 ## Local-network testing notes
 

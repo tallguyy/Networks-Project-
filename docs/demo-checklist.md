@@ -20,7 +20,8 @@
 - [ ] Send a message and show real-time arrival on another client.
 - [ ] Point out sender and timestamp.
 - [ ] Switch conversations, confirm the third phone does not receive a private message, and send a message with tabs, newlines, and Unicode.
-- [ ] Create a group with three members including its creator, send a message, and export the selected conversation.
+- [ ] Register a new user and log in (verify a wrong password is rejected and passwords are not stored in plain text), log in on a second device to confirm full history appears, and restart the server to confirm no accepted messages are lost.
+- [ ] Create a group with three members including its creator, send a message, verify offline group catch-up, and confirm group messages never appear in 1-to-1 chats.
 - [ ] Run a JSON client and a Compact client together and verify both exchange messages.
 - [ ] Toggle airplane mode on one phone, send to it, then restore Wi-Fi and check automatic delivery without duplicates.
 - [ ] Demonstrate agreed disconnect or connection-loss behavior.
