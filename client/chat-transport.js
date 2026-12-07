@@ -3,6 +3,8 @@ import { decodeFrame, encodeFrame } from "./chat-codec.js";
 const DEFAULT_TIMEOUT_MS = 8000;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 3000;
 const DEFAULT_HEARTBEAT_TIMEOUT_MS = 7500;
+const DEFAULT_RECONNECT_BASE_MS = 500;
+const DEFAULT_RECONNECT_MAX_MS = 5000;
 
 function stripUndefined(payload) {
   return Object.fromEntries(
@@ -35,25 +37,54 @@ function buildRoster(users, online) {
   }));
 }
 
+function buildHelloPayload(session) {
+  return {
+    type: "hello",
+    username: session.username,
+    protocol: session.protocol
+  };
+}
+
 export function createChatTransport({
   createSocket = url => new WebSocket(url),
   getUrl = defaultSocketUrl,
   hooks = browserHooks(),
+  networkTarget = globalThis,
   handshakeTimeoutMs = DEFAULT_TIMEOUT_MS,
   requestTimeoutMs = DEFAULT_TIMEOUT_MS,
   heartbeatIntervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
-  heartbeatTimeoutMs = DEFAULT_HEARTBEAT_TIMEOUT_MS
+  heartbeatTimeoutMs = DEFAULT_HEARTBEAT_TIMEOUT_MS,
+  reconnectBaseDelayMs = DEFAULT_RECONNECT_BASE_MS,
+  reconnectMaxDelayMs = DEFAULT_RECONNECT_MAX_MS
 } = {}) {
   let socket = null;
   let activeProtocol = "json";
   let requestedProtocol = "json";
   let handshaked = false;
+  let notifiedConnected = false;
   let manualClose = false;
+  let browserOffline = false;
+  let session = null;
   let pendingHandshake = null;
   let pingTimer = null;
   let pongTimer = null;
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
   let pingSequence = 0;
+  let networkListenersAttached = false;
   const pendingRequests = [];
+
+  function canReconnect() {
+    return Number.isFinite(reconnectBaseDelayMs) && reconnectBaseDelayMs > 0;
+  }
+
+  function nextReconnectDelay() {
+    const cap = Number.isFinite(reconnectMaxDelayMs) && reconnectMaxDelayMs > 0
+      ? Math.max(reconnectBaseDelayMs, reconnectMaxDelayMs)
+      : reconnectBaseDelayMs;
+    const step = Math.min(reconnectAttempts, 20);
+    return Math.min(cap, reconnectBaseDelayMs * (2 ** step));
+  }
 
   function closeSocket() {
     if (!socket) return;
@@ -66,6 +97,12 @@ export function createChatTransport({
     }
   }
 
+  function cancelReconnectTimer() {
+    if (!reconnectTimer) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   function stopHeartbeat() {
     if (pingTimer) {
       clearInterval(pingTimer);
@@ -75,6 +112,20 @@ export function createChatTransport({
       clearTimeout(pongTimer);
       pongTimer = null;
     }
+  }
+
+  function attachNetworkListeners() {
+    if (networkListenersAttached || typeof networkTarget?.addEventListener !== "function") return;
+    networkTarget.addEventListener("offline", handleOffline);
+    networkTarget.addEventListener("online", handleOnline);
+    networkListenersAttached = true;
+  }
+
+  function detachNetworkListeners() {
+    if (!networkListenersAttached || typeof networkTarget?.removeEventListener !== "function") return;
+    networkTarget.removeEventListener("offline", handleOffline);
+    networkTarget.removeEventListener("online", handleOnline);
+    networkListenersAttached = false;
   }
 
   function resetHeartbeatTimeout(targetSocket = socket) {
@@ -115,20 +166,6 @@ export function createChatTransport({
     pingTimer = setInterval(() => sendPing(targetSocket), heartbeatIntervalMs);
   }
 
-  function handleConnectionDrop(reason, shouldClose = false) {
-    const wasHandshaked = handshaked;
-    const wasManual = manualClose;
-    stopHeartbeat();
-    handshaked = false;
-    if (shouldClose) closeSocket();
-    else socket = null;
-    finishHandshake(false, "WebSocket connection closed.");
-    rejectAllRequests(reason);
-    if (wasHandshaked && !wasManual) {
-      hooks.setConnectionState?.(false);
-    }
-  }
-
   function finishHandshake(ok, value) {
     if (!pendingHandshake) return;
     const { resolve, reject, timer } = pendingHandshake;
@@ -138,10 +175,24 @@ export function createChatTransport({
     else reject(new Error(value));
   }
 
+  function clearRequestTimer(entry) {
+    if (!entry.timer) return;
+    clearTimeout(entry.timer);
+    entry.timer = null;
+  }
+
+  function armRequestTimer(entry) {
+    clearRequestTimer(entry);
+    if (!Number.isFinite(requestTimeoutMs) || requestTimeoutMs <= 0) return;
+    entry.timer = setTimeout(() => {
+      settleRequest(pendingRequests.indexOf(entry), false, entry.timeoutMessage);
+    }, requestTimeoutMs);
+  }
+
   function settleRequest(index, ok, value) {
     if (index < 0 || index >= pendingRequests.length) return false;
     const [entry] = pendingRequests.splice(index, 1);
-    if (entry.timer) clearTimeout(entry.timer);
+    clearRequestTimer(entry);
     if (ok) entry.resolve(value);
     else entry.reject(new Error(value));
     return true;
@@ -153,22 +204,126 @@ export function createChatTransport({
     }
   }
 
-  function trackRequest(kind, key, timeoutMessage) {
+  function pauseQueuedRequests(reason) {
+    let i = 0;
+    while (i < pendingRequests.length) {
+      const entry = pendingRequests[i];
+      if (entry.retryable) {
+        clearRequestTimer(entry);
+        entry.sent = false;
+        i++;
+      } else {
+        settleRequest(i, false, reason);
+      }
+    }
+  }
+
+  function trackRequest(kind, key, timeoutMessage, { payload = null, retryable = false, armTimer = true } = {}) {
     let entry;
     const promise = new Promise((resolve, reject) => {
-      entry = { kind, key, resolve, reject, timer: null };
-      if (Number.isFinite(requestTimeoutMs) && requestTimeoutMs > 0) {
-        entry.timer = setTimeout(() => {
-          settleRequest(pendingRequests.indexOf(entry), false, timeoutMessage);
-        }, requestTimeoutMs);
-      }
+      entry = { kind, key, payload, retryable, sent: false, timeoutMessage, resolve, reject, timer: null };
       pendingRequests.push(entry);
+      if (armTimer) armRequestTimer(entry);
     });
     return { promise, entry };
   }
 
   function findRequest(kind, key) {
     return pendingRequests.findIndex(entry => entry.kind === kind && entry.key === key);
+  }
+
+  function transmitQueuedEntry(entry) {
+    const frame = encodeFrame(entry.payload, activeProtocol);
+    entry.sent = true;
+    armRequestTimer(entry);
+    try {
+      socket.send(frame);
+    } catch (error) {
+      clearRequestTimer(entry);
+      entry.sent = false;
+      throw error;
+    }
+  }
+
+  function flushQueuedMessages() {
+    if (!socket || !handshaked || socket.readyState !== 1) return;
+    for (const entry of [...pendingRequests]) {
+      if (!entry.retryable || entry.sent) continue;
+      if (!socket || !handshaked || socket.readyState !== 1) return;
+      try {
+        transmitQueuedEntry(entry);
+      } catch {
+        handleConnectionDrop("Failed to send queued message.", true);
+        return;
+      }
+    }
+  }
+
+  function scheduleReconnect() {
+    if (manualClose || !session || browserOffline || !canReconnect()) return;
+    if (reconnectTimer || socket || handshaked) return;
+
+    const delay = nextReconnectDelay();
+    reconnectAttempts++;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      attemptReconnect();
+    }, delay);
+  }
+
+  function attemptReconnect() {
+    if (manualClose || !session || browserOffline || !canReconnect()) return;
+    if (socket || handshaked) return;
+
+    const targetSession = session;
+    openConnection(targetSession, true).catch(() => {
+      if (session === targetSession && !manualClose && !browserOffline) {
+        scheduleReconnect();
+      }
+    });
+  }
+
+  function handleOffline() {
+    if (!session || manualClose) return;
+    browserOffline = true;
+    cancelReconnectTimer();
+    if (socket) {
+      handleConnectionDrop("Network offline.", true);
+    }
+  }
+
+  function handleOnline() {
+    if (!session || manualClose) return;
+    browserOffline = false;
+    if (handshaked || socket || !canReconnect()) return;
+    cancelReconnectTimer();
+    reconnectAttempts = 0;
+    attemptReconnect();
+  }
+
+  function handleConnectionDrop(reason, shouldClose = false) {
+    const wasManual = manualClose;
+    const wasNotified = notifiedConnected;
+    stopHeartbeat();
+    handshaked = false;
+    notifiedConnected = false;
+    if (shouldClose) closeSocket();
+    else socket = null;
+    finishHandshake(false, "WebSocket connection closed.");
+
+    if (!wasManual && session && canReconnect()) {
+      pauseQueuedRequests(reason);
+    } else {
+      rejectAllRequests(reason);
+    }
+
+    if (wasNotified && !wasManual) {
+      hooks.setConnectionState?.(false);
+    }
+
+    if (!wasManual && session && !browserOffline && canReconnect()) {
+      scheduleReconnect();
+    }
   }
 
   function handleServerError(event) {
@@ -188,20 +343,41 @@ export function createChatTransport({
       return;
     }
 
-    settleRequest(0, false, reason);
+    const activeIndex = pendingRequests.findIndex(entry => entry.sent);
+    if (activeIndex >= 0) {
+      settleRequest(activeIndex, false, reason);
+    }
   }
 
   function handleServerEvent(event) {
     if (!event || typeof event !== "object") return;
 
     switch (event.type) {
-      case "welcome":
+      case "welcome": {
         if (handshaked) break;
+        const handshake = pendingHandshake;
+        const isReconnect = Boolean(handshake?.isReconnect);
+        if (handshake?.session) {
+          session = handshake.session;
+          attachNetworkListeners();
+        }
         activeProtocol = requestedProtocol;
         handshaked = true;
+        reconnectAttempts = 0;
         startHeartbeat(socket);
+        if (!isReconnect) {
+          notifiedConnected = true;
+        }
         finishHandshake(true, true);
+        if (isReconnect) {
+          flushQueuedMessages();
+          if (handshaked) {
+            notifiedConnected = true;
+            hooks.setConnectionState?.(true);
+          }
+        }
         break;
+      }
 
       case "pong":
         if (handshaked) resetHeartbeatTimeout(socket);
@@ -240,13 +416,10 @@ export function createChatTransport({
     }
   }
 
-  function connect(username, protocol = "json") {
-    disconnect();
-
-    requestedProtocol = protocol === "compact" ? "compact" : "json";
+  function openConnection(targetSession, isReconnect) {
+    requestedProtocol = targetSession.protocol;
     activeProtocol = "json";
     handshaked = false;
-    manualClose = false;
 
     return new Promise((resolve, reject) => {
       let currentSocket;
@@ -268,19 +441,13 @@ export function createChatTransport({
         }, handshakeTimeoutMs);
       }
 
-      pendingHandshake = { resolve, reject, timer };
+      pendingHandshake = { resolve, reject, timer, isReconnect, session: targetSession };
 
       currentSocket.addEventListener("open", () => {
         if (socket !== currentSocket) return;
         try {
           // hello is always sent as plain JSON before switching codecs
-          currentSocket.send(
-            JSON.stringify({
-              type: "hello",
-              username,
-              protocol: requestedProtocol
-            })
-          );
+          currentSocket.send(JSON.stringify(buildHelloPayload(targetSession)));
         } catch {
           closeSocket();
           finishHandshake(false, "Failed to send handshake.");
@@ -313,42 +480,98 @@ export function createChatTransport({
     });
   }
 
+  function connect(username, protocol = "json") {
+    disconnect();
+
+    manualClose = false;
+    browserOffline = false;
+
+    const targetSession = {
+      username,
+      protocol: protocol === "compact" ? "compact" : "json"
+    };
+
+    return openConnection(targetSession, false);
+  }
+
   function disconnect() {
     manualClose = true;
+    browserOffline = false;
+    session = null;
+    reconnectAttempts = 0;
+    cancelReconnectTimer();
+    detachNetworkListeners();
     stopHeartbeat();
     handshaked = false;
+    notifiedConnected = false;
     finishHandshake(false, "Disconnected by user.");
     rejectAllRequests("Disconnected by user.");
     closeSocket();
   }
 
   function send(event) {
-    if (!socket || !handshaked || socket.readyState !== 1) {
-      return Promise.reject(new Error("Not connected to the server."));
-    }
     if (!event || typeof event !== "object") {
       return Promise.reject(new Error("Expected an event object."));
     }
 
+    const payload = stripUndefined(event);
+    const isRetryableMessage = payload.type === "message" && typeof payload.id === "string" && payload.id.length > 0;
+    const isConnected = Boolean(socket && handshaked && socket.readyState === 1);
+
+    if (!isConnected) {
+      if (!isRetryableMessage || !session || manualClose || !canReconnect()) {
+        return Promise.reject(new Error("Not connected to the server."));
+      }
+      try {
+        encodeFrame(payload, session.protocol);
+      } catch (error) {
+        return Promise.reject(error instanceof Error ? error : new Error("Failed to encode frame."));
+      }
+      const tracked = trackRequest("ack", payload.id, "Message acknowledgement timed out.", {
+        payload,
+        retryable: true,
+        armTimer: false
+      });
+      if (handshaked) {
+        handleConnectionDrop("Connection closed before send.", true);
+      }
+      return tracked.promise;
+    }
+
     let frame;
     try {
-      frame = encodeFrame(stripUndefined(event), activeProtocol);
+      frame = encodeFrame(payload, activeProtocol);
     } catch (error) {
       return Promise.reject(error instanceof Error ? error : new Error("Failed to encode frame."));
     }
 
     let tracked = null;
-    if (event.type === "message" && typeof event.id === "string" && event.id) {
-      tracked = trackRequest("ack", event.id, "Message acknowledgement timed out.");
-    } else if (event.type === "group.create") {
-      const name = typeof event.name === "string" ? event.name.trim() : "";
-      tracked = trackRequest("group.created", name, "Group creation timed out.");
+    if (isRetryableMessage) {
+      tracked = trackRequest("ack", payload.id, "Message acknowledgement timed out.", {
+        payload,
+        retryable: true,
+        armTimer: true
+      });
+      tracked.entry.sent = true;
+    } else if (payload.type === "group.create") {
+      const name = typeof payload.name === "string" ? payload.name.trim() : "";
+      tracked = trackRequest("group.created", name, "Group creation timed out.", {
+        retryable: false,
+        armTimer: true
+      });
+      tracked.entry.sent = true;
     }
 
     try {
       socket.send(frame);
     } catch {
       if (tracked) {
+        if (tracked.entry.retryable && session && !manualClose && canReconnect()) {
+          clearRequestTimer(tracked.entry);
+          tracked.entry.sent = false;
+          handleConnectionDrop("Failed to send frame.", true);
+          return tracked.promise;
+        }
         settleRequest(pendingRequests.indexOf(tracked.entry), false, "Failed to send frame.");
         return tracked.promise;
       }
