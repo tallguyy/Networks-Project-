@@ -1,6 +1,8 @@
 import { decodeFrame, encodeFrame } from "./chat-codec.js";
 
 const DEFAULT_TIMEOUT_MS = 8000;
+const DEFAULT_HEARTBEAT_INTERVAL_MS = 3000;
+const DEFAULT_HEARTBEAT_TIMEOUT_MS = 7500;
 
 function stripUndefined(payload) {
   return Object.fromEntries(
@@ -38,7 +40,9 @@ export function createChatTransport({
   getUrl = defaultSocketUrl,
   hooks = browserHooks(),
   handshakeTimeoutMs = DEFAULT_TIMEOUT_MS,
-  requestTimeoutMs = DEFAULT_TIMEOUT_MS
+  requestTimeoutMs = DEFAULT_TIMEOUT_MS,
+  heartbeatIntervalMs = DEFAULT_HEARTBEAT_INTERVAL_MS,
+  heartbeatTimeoutMs = DEFAULT_HEARTBEAT_TIMEOUT_MS
 } = {}) {
   let socket = null;
   let activeProtocol = "json";
@@ -46,13 +50,83 @@ export function createChatTransport({
   let handshaked = false;
   let manualClose = false;
   let pendingHandshake = null;
+  let pingTimer = null;
+  let pongTimer = null;
+  let pingSequence = 0;
   const pendingRequests = [];
 
   function closeSocket() {
     if (!socket) return;
     const closing = socket;
     socket = null;
-    closing.close?.();
+    try {
+      closing.close?.();
+    } catch {
+      return;
+    }
+  }
+
+  function stopHeartbeat() {
+    if (pingTimer) {
+      clearInterval(pingTimer);
+      pingTimer = null;
+    }
+    if (pongTimer) {
+      clearTimeout(pongTimer);
+      pongTimer = null;
+    }
+  }
+
+  function resetHeartbeatTimeout(targetSocket = socket) {
+    if (pongTimer) {
+      clearTimeout(pongTimer);
+      pongTimer = null;
+    }
+    if (!targetSocket || socket !== targetSocket || !handshaked) return;
+    if (!Number.isFinite(heartbeatIntervalMs) || heartbeatIntervalMs <= 0) return;
+    if (!Number.isFinite(heartbeatTimeoutMs) || heartbeatTimeoutMs <= 0) return;
+
+    pongTimer = setTimeout(() => {
+      if (socket !== targetSocket || !handshaked) return;
+      handleConnectionDrop("Heartbeat timed out.", true);
+    }, heartbeatTimeoutMs);
+  }
+
+  function sendPing(targetSocket) {
+    if (socket !== targetSocket || !handshaked) return;
+    if (targetSocket.readyState !== 1) {
+      handleConnectionDrop("Connection closed before heartbeat.", true);
+      return;
+    }
+
+    try {
+      const frame = encodeFrame({ type: "ping", id: `ping-${++pingSequence}` }, activeProtocol);
+      targetSocket.send(frame);
+    } catch {
+      handleConnectionDrop("Failed to send heartbeat.", true);
+    }
+  }
+
+  function startHeartbeat(targetSocket) {
+    stopHeartbeat();
+    if (!Number.isFinite(heartbeatIntervalMs) || heartbeatIntervalMs <= 0) return;
+
+    resetHeartbeatTimeout(targetSocket);
+    pingTimer = setInterval(() => sendPing(targetSocket), heartbeatIntervalMs);
+  }
+
+  function handleConnectionDrop(reason, shouldClose = false) {
+    const wasHandshaked = handshaked;
+    const wasManual = manualClose;
+    stopHeartbeat();
+    handshaked = false;
+    if (shouldClose) closeSocket();
+    else socket = null;
+    finishHandshake(false, "WebSocket connection closed.");
+    rejectAllRequests(reason);
+    if (wasHandshaked && !wasManual) {
+      hooks.setConnectionState?.(false);
+    }
   }
 
   function finishHandshake(ok, value) {
@@ -122,9 +196,15 @@ export function createChatTransport({
 
     switch (event.type) {
       case "welcome":
+        if (handshaked) break;
         activeProtocol = requestedProtocol;
         handshaked = true;
+        startHeartbeat(socket);
         finishHandshake(true, true);
+        break;
+
+      case "pong":
+        if (handshaked) resetHeartbeatTimeout(socket);
         break;
 
       case "ack":
@@ -228,21 +308,14 @@ export function createChatTransport({
 
       currentSocket.addEventListener("close", () => {
         if (socket !== currentSocket) return;
-        const wasHandshaked = handshaked;
-        const wasManual = manualClose;
-        socket = null;
-        handshaked = false;
-        finishHandshake(false, "WebSocket connection closed.");
-        rejectAllRequests("Connection closed before server confirmation.");
-        if (wasHandshaked && !wasManual) {
-          hooks.setConnectionState(false);
-        }
+        handleConnectionDrop("Connection closed before server confirmation.", false);
       });
     });
   }
 
   function disconnect() {
     manualClose = true;
+    stopHeartbeat();
     handshaked = false;
     finishHandshake(false, "Disconnected by user.");
     rejectAllRequests("Disconnected by user.");
