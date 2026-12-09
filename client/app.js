@@ -121,14 +121,13 @@ function setConnectionState(value) {
 
 function renderIdentityControls() {
   const locked = connecting || hasSession;
-  const usesPassword = accountMode.value !== "guest";
-  byId("passwordField").hidden = !usesPassword || hasSession;
-  passwordInput.disabled = locked || !usesPassword;
+  byId("passwordField").hidden = hasSession;
+  passwordInput.disabled = locked;
   passwordInput.autocomplete = accountMode.value === "register" ? "new-password" : "current-password";
   usernameInput.disabled = accountMode.disabled = byId("protocol").disabled = locked;
   connectButton.disabled = connecting;
   connectButton.textContent = connecting ? "Connecting…" : hasSession ? "Disconnect"
-    : { guest: "Connect", login: "Log in", register: "Register" }[accountMode.value];
+    : accountMode.value === "register" ? "Register" : "Log in";
 }
 
 function receiveNetworkMessage(message) {
@@ -239,9 +238,9 @@ byId("identityForm").addEventListener("submit", async event => {
       return;
     }
     const action = accountMode.value;
-    const credentials = action === "guest" ? undefined : { action, password: passwordInput.value };
-    if (credentials && !credentials.password) {
-      hint.textContent = "Enter your password.";
+    const credentials = { action, password: passwordInput.value };
+    if (!credentials.password || (action === "register" && Array.from(credentials.password).length < 8)) {
+      hint.textContent = action === "register" ? "Choose a password of at least 8 characters." : "Enter your password.";
       passwordInput.focus();
       return;
     }

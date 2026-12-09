@@ -2,18 +2,14 @@
 
 Run `node server/server.js` from the repository root and open
 `http://localhost:3000`. Open another browser tab with a different username
-to test real messages using **Username only**. Phones can use the laptop's
-LAN address on the same network. Open the app over HTTP or HTTPS so the
-browser can load the modules.
+to test live messages. Choose **Register** to create each account. For phones,
+follow the [secure LAN setup](../server/README.md#secure-phone-access-httpswss).
 
 Connect two users to populate the roster. Start a direct conversation,
 switch contacts to check separate histories and drafts, and create a group
 by selecting two other members. Enter inserts a newline. Use **Send** to submit.
 Use **Export conversation** to download the selected chat's loaded messages.
-The **Log in** and **Register** controls are wired to the account protocol.
-Account access requires a server that implements the account requests and
-full history, plus HTTPS when accessed from a phone. The current server
-supports username-only chat.
+The server authenticates **Log in** and **Register** requests and replays account history.
 
 ## Yassin's adapter
 

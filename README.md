@@ -64,10 +64,10 @@ Networks-Project-/
 
 1. From the repository root, run `node --test` and `node server/server.js` with Node.js 20 or newer.
 2. Open `http://localhost:3000` in Chrome. Use the HTTP address so the browser can load the JavaScript modules.
-3. Choose **Username only** and connect two browser tabs with different names. Select a contact to exchange live messages. You can choose JSON or Compact before connecting.
-4. For a phone check, connect the phone to the same Wi-Fi and open `http://<laptop-LAN-IP>:3000`.
+3. Choose **Register** the first time and use a password of at least 8 characters. Create two accounts in separate tabs to exchange live messages. Choose JSON or Compact before connecting.
+4. For testing on phones, follow the [secure LAN setup](server/README.md#secure-phone-access-httpswss) and use the HTTPS address. If upgrading from the old username-only demo, start with a fresh data file as described in the server README.
 
-The team’s chosen extensions are **group chat** and **user registration with persistent storage**. The account forms and client handshake are ready. Server authentication, cross-device history, and HTTPS for account access on phones remain to be integrated. See [the team handoff](docs/team-handoff.md).
+The team’s chosen extensions are **group chat** and **user registration with persistent storage**, including history across devices.
 
 ## Local-network testing notes
 

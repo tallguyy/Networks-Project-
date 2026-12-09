@@ -433,7 +433,7 @@ export function createChatTransport({
       try {
         const url = getUrl();
         if (targetSession.credentials && !canSendCredentials(url)) {
-          throw new Error("Account access requires HTTPS on phones. Use username-only mode for the current LAN demo.");
+          throw new Error("Account access requires HTTPS on phones. Ask the server host for the secure demo URL.");
         }
         currentSocket = createSocket(url);
       } catch (error) {

@@ -24,7 +24,6 @@ JSON carries a JSON object. Compact starts with `C2:` and carries URL-encoded ke
 - Account mode sends an initial JSON frame with `type: "register"` or `type: "login"`, plus `username`, `password`, and `protocol`. Registration opens the first session. Later reconnects use `login`.
 - The server should send `welcome` only after accepting credentials. On rejection, send `{ "type": "error", "message": "Invalid credentials." }` without creating a session. After confirmation, replay authorized history as normal `message` events with their original IDs. Keep welcome and subsequent events in the selected codec.
 - The browser sends credentials only over WSS or on loopback for development. Serve the phone-facing account demo over HTTPS with WebSocket upgrade support. The server must hash passwords and avoid logging them.
-- This account contract is implemented in the client. The server still needs the account handlers and full-history replay.
 
 ## Current UI assumptions
 
@@ -78,3 +77,22 @@ meets this. Hello must arrive within 8 seconds. Metrics retain their original
 fields and add `acknowledgedMessages`, the count of persisted recipient receipts
 since this process started. `deliveredMessages` still counts socket sends,
 including replay; it must not be described as proven recipient delivery.
+
+## Authenticated account sessions and full history
+
+The account-enabled server replaces username-only hello with a first JSON
+`register` or `login` event containing `username`, `password`, and `protocol`.
+Welcome is sent only after success. LAN account access requires HTTPS/WSS;
+plaintext loopback remains available for development. Guest hello is rejected.
+Multiple authenticated sockets may share an account, with one roster entry.
+
+After welcome/presence/groups the server replays authorized sent and received
+direct messages and member-group messages as individual `message` events with
+original IDs. `history.complete` marks the end; current clients can ignore this
+marker. The existing receiveNetworkMessage path restores these without adding
+a nested-array event unsupported by Compact. Deduplicate replay by original ID.
+History is account-authorized and independent of delivery markers.
+
+The idle deadline is now 9500ms with a 250ms sweep, replacing 15 seconds. Keep
+the existing 3-second heartbeat. See server/README.md for TLS trust/setup and
+migration from unowned legacy demo data.

@@ -21,7 +21,7 @@
 - [x] Receive, validate, and relay messages.
 - [x] Document the local IP/port and firewall setup.
 - [x] Expose real-time server metrics/statistics for monitoring and debugging.
-- [ ] Implement user registration and login with hashed passwords (no plaintext storage) and full persistent message history retrieval across devices and server restarts.
+- [x] Implement user registration and login with hashed passwords (no plaintext storage) and full persistent message history retrieval across devices and server restarts.
 - [ ] Test reachability from phones on local Wi-Fi.
 
 ## Yassin — Client Communication

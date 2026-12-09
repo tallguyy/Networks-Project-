@@ -26,17 +26,16 @@
         <label for="username">Username</label>
         <div class="identity-row">
           <input id="username" type="text" maxlength="24" placeholder="e.g. Adam" autocomplete="username" />
-          <button id="connectBtn" type="submit">Connect</button>
+          <button id="connectBtn" type="submit">Log in</button>
         </div>
         <label class="protocol-label" for="accountMode">Account</label>
         <select id="accountMode">
-          <option value="guest">Username only</option>
           <option value="login">Log in</option>
           <option value="register">Register</option>
         </select>
-        <div id="passwordField" hidden>
+        <div id="passwordField">
           <label for="password">Password</label>
-          <input id="password" type="password" maxlength="128" autocomplete="current-password" disabled />
+          <input id="password" type="password" maxlength="128" autocomplete="current-password" />
         </div>
         <label class="protocol-label" for="protocol">Protocol</label>
         <select id="protocol">
@@ -44,7 +43,7 @@
           <option value="compact">Compact</option>
         </select>
         </form>
-        <p id="identityHint" class="hint" role="status">Enter a name, then connect.</p>
+        <p id="identityHint" class="hint" role="status">Log in or register with a password of at least 8 characters.</p>
         <details class="metrics-panel">
           <summary>Server metrics</summary>
           <dl>
