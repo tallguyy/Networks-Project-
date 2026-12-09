@@ -49,6 +49,12 @@ export class MessageStore {
   async pendingFor(username) {
     return this.data.messages.filter((message) => this.recipientsFor(message).includes(username) && !message.deliveredTo.includes(username));
   }
+  historyFor(username) {
+    return this.data.messages.filter(message => {
+      if (!message.recipient.startsWith('group:')) return message.sender === username || message.recipient === username;
+      return this.groupsFor(username).includes(message.recipient.slice(6));
+    }).map(({ deliveredTo, ...message }) => message);
+  }
   async markDelivered(id, username) {
     const message = this.data.messages.find((item) => item.id === id);
     if (message && !message.deliveredTo.includes(username)) { message.deliveredTo.push(username); await this.persist(); }

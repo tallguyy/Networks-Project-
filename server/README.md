@@ -1,98 +1,128 @@
-# Adham - Server and Networking
+# Server accounts, history and secure LAN setup
 
-## Start the laptop server
+## Authentication
 
-Use Node.js 20 or newer (Node.js 22/24 recommended). No npm dependencies are needed.
-From the repository root:
+Send the first WebSocket event as JSON:
 
-```powershell
-node server/server.js
+```json
+{"type":"register","username":"Adham","password":"choose-a-strong-password","protocol":"json"}
 ```
 
-Open `http://localhost:3000` on the laptop. Startup prints possible LAN URLs;
-choose the Wi-Fi adapter's IPv4 address, not a VPN/virtual adapter. Confirm it
-with `ipconfig`. On each phone, open `http://<Wi-Fi-IPv4>:3000`.
-`http://<Wi-Fi-IPv4>:3000/health` returns live server metrics.
+For an existing account use `type: "login"`. JSON and Compact are supported;
+welcome is encoded in the requested codec only after authentication succeeds.
+Passwords require at least 8 characters and at most 256 UTF-8 bytes. Passwords
+are never stored: the adjacent `<CHAT_DATA_FILE>.accounts.json` holds a random
+16-byte salt and scrypt hash per account (N=32768, r=8, p=1, 64-byte output).
+Keep this file private and back it up together with message data. Registration
+is persisted atomically before welcome. Wrong passwords, missing accounts,
+duplicate registration, and username-only `hello` are rejected. Auth attempts
+are bounded per socket/address and in concurrent work. Multiple devices can
+log into the same account; the online roster deduplicates usernames.
 
-Configuration in PowerShell (optional):
+The current integration frontend already sends register/login/password/protocol.
+Use its Log in or Register modes. Its legacy username-only mode is intentionally
+rejected. This server branch does not copy or change the team's frontend files;
+merge the server changes with `integration/full-messaging-system` for the latest
+account UI. Compatibility was checked with that branch's actual transport.
 
-```powershell
-$env:PORT = '3000'
-$env:HOST = '0.0.0.0'
-$env:CHAT_DATA_FILE = './server/data/messages.json'
-node server/server.js
-```
+## Secure phone access (HTTPS/WSS)
 
-`HOST=127.0.0.1` limits access to the laptop. The default `0.0.0.0` accepts LAN
-connections. PORT must be 1-65535. Stop with Ctrl+C; sockets and timers close.
-Persistent message/group data stays in the ignored `server/data/` directory.
-Do not commit real chat history.
+Node.js 22/24 is recommended. The server has no npm dependencies. OpenSSL is
+needed only to generate the private LAN demonstration certificates (Git for
+Windows bundles it); set OPENSSL to an executable path if necessary.
 
-## Local Wi-Fi setup and acceptance
+1. Put the laptop and phones on the same trusted private Wi-Fi. Find the laptop's
+   Wi-Fi IPv4 with `ipconfig`. It was `192.168.3.10` when this work was tested;
+   check again if networks change.
+2. Generate an IP-valid certificate and private demonstration CA:
 
-1. Connect the laptop and all four phones to the same trusted private Wi-Fi or
-   hotspot. Avoid guest Wi-Fi/client isolation. Keep the laptop awake.
-2. Confirm the chosen network is your intended private network. If Windows
-   Firewall prompts, allow Node.js on **Private networks** only.
-3. If incoming connections are still blocked, an administrator can add a scoped
-   rule in Windows Defender Firewall with Advanced Security: inbound TCP 3000,
-   Private profile, remote addresses Local subnet. Match your configured PORT.
-   Remove the demo rule afterward. Do not disable the firewall.
-4. Open `/health` from a phone first. If unreachable, check the LAN IP, server
-   startup, port, firewall profile, VPN routing, and AP client isolation.
-5. Once Yassin's adapter is integrated, connect four unique usernames. Exchange
-   direct and group messages, disconnect/reconnect one phone, and verify roster
-   updates and offline delivery. Test JSON and Compact sessions together.
-6. Record device/network details and actual results. Automated loopback tests
-   do not certify physical-phone reachability; this check remains outstanding.
+   ```powershell
+   node server/create-lan-certificate.js 192.168.3.10
+   ```
 
-## Server behavior
+3. The script prints the CA SHA-256 fingerprint. Transfer **only**
+   `server/data/tls/ca.pem` to the demo phones over a trusted channel, verify
+   the fingerprint, and explicitly install/trust it as a CA. iPhones may
+   require enabling full certificate trust after installing the profile;
+   Android may use the certificate/security settings. Do not bypass browser
+   certificate errors. Keep `ca-key.pem` and `server-key.pem` on the laptop.
+   Remove the demonstration CA trust from phones after the assessment.
+4. Start the server in PowerShell:
 
-- One server hosts the existing client and WebSockets on the same HTTP port.
-- Unique usernames identify connected sockets; sender fields are server-owned.
-- Direct messages route to known users (connect each user once); offline users
-  from saved messages/groups are restored when the server restarts.
-- Group sends require membership; only members receive the group list/messages.
-- Message IDs are idempotent; reusing an ID for another sender/body/destination
-  is rejected. `ack` means server persistence, not recipient receipt.
-- JSON and Compact use the existing shared codec. Hello is always JSON.
-- Each client sends application `ping` every 3 seconds (Yassin's current adapter
-  does this). Inactive sockets expire after 15 seconds; unidentified sockets
-  expire after 8 seconds. Presence updates when a socket closes.
-- Frame/message size is limited to 64 KiB, message text to 4000 characters,
-  pending events to 100 per socket, and stalled socket output to 256 KiB.
-- WebSocket framing handles split TCP reads, UTF-8 fragments, control ping/pong,
-  close, masking and invalid frames. No compression/binary messages are used.
-- `/health` and per-second metrics expose activeConnections, deliveredMessages
-  (socket sends), acknowledgedMessages (receipt confirmations), and uptimeSeconds.
-- Browser WebSockets require the same origin as the served client. Use the
-  laptop-hosted UI; opening the HTML as file:// or a different development
-  origin is not supported by this default configuration.
+   ```powershell
+   $env:TLS_KEY_FILE = './server/data/tls/server-key.pem'
+   $env:TLS_CERT_FILE = './server/data/tls/server.pem'
+   $env:CHAT_DATA_FILE = './server/data/accounts-messages.json'
+   $env:PORT = '3000'
+   node server/server.js
+   ```
 
-## Recipient receipt extension (ready for Yassin)
+5. Open `https://192.168.3.10:3000` on phones. The team's current transport
+   automatically uses WSS for an HTTPS page. Test `/health` first, then register,
+   log in and chat. If Windows Firewall requires a rule, scope inbound TCP 3000
+   to the Private profile and Local subnet. Do not disable the firewall.
+6. Use a fresh certificate output directory and the updated IP when changing
+   networks; do not overwrite existing CA keys. Certificates expire deliberately
+   (CA: 30 days, server: 14 days). A publicly trusted certificate can instead be
+   supplied through the same TLS variables.
 
-Existing clients work unchanged with socket-send delivery marking. To opt into
-replay until actual recipient acknowledgement, add `receiptAcks: true` to the
-initial JSON hello. Welcome reports `deliveryMode: 'receipt'` or `'socket'`.
-After accepting/displaying each message, the recipient sends an event in its
-selected codec: `{"type":"receipt","id":"original-message-id"}`.
-The server validates that this session was sent that message, then persists the
-receipt. Unacknowledged messages replay on reconnect with their original IDs;
-clients must deduplicate and acknowledge replayed messages too. Retries within
-the same connected session do not repeatedly send the same in-flight message.
-This provides at-least-once replay across reconnects, not exactly-once display.
-Yassin's current transport does not opt in; integrating receipt sending is his
-client-side follow-up. No client files are changed in this assignment.
+Without TLS the CLI binds only to `127.0.0.1` for local development. LAN account
+requests over plaintext WS are rejected server-side, including clients that
+bypass the frontend's check. TLS terminates directly in Node; forwarded headers
+are not trusted as proof of encryption. Set both TLS variables or neither.
+The private keys/certificates under `server/data/` are ignored by Git.
 
-## Tests and limits
+## Full history
 
-Run `node --test` from the repository root. Server integration tests require
-Node.js 22+ for its built-in WebSocket test client (the server runs on Node 20+).
-Tests use temporary data and ephemeral loopback ports.
+After successful login/register, the server sends welcome, roster and group
+membership, then the account's full authorized history as individual `message`
+events followed by `history.complete`. This works with the existing JSON and
+Compact codecs and the client's message-ID deduplication. Original IDs,
+senders, text, recipients, and timestamps are preserved. Internal delivery
+markers are not exposed. Direct history includes sent and received messages;
+group history includes only groups of which the authenticated account is a
+member. Group membership is immutable in the current API. Unrelated messages
+are excluded. Replay is independent of prior socket-delivery/receipt markers,
+so a second device can restore already-delivered conversations.
 
-This is a trusted classroom LAN demonstration, not an Internet messaging service.
-Usernames are self-asserted, with no password/account authentication or TLS:
-anyone able to reach the server can claim an offline username. Group routing
-checks apply to the claimed session identity. Do not port-forward it or use
-sensitive real conversations. Persistent data is local plaintext. These limits
-are explicit so the team can explain the demonstration accurately.
+Messages and groups persist in CHAT_DATA_FILE; hashes persist alongside it.
+Back up/restore both files together. Unauthenticated users never receive
+history. Old username-only demonstration data has no verified account ownership:
+startup refuses to attach it to newly registered accounts. Archive the old
+file and choose a new CHAT_DATA_FILE; do not silently assign old private chats
+to whoever registers a matching name.
+
+Live sender identity is bound to the authenticated socket; group sends require
+membership. Optional `receiptAcks: true` still enables recipient receipts with
+`{"type":"receipt","id":"original-id"}` in the selected codec. Full history
+replay is always available regardless of receipt mode. Metrics distinguish
+message socket sends from persisted recipient receipts.
+
+## Stale connections
+
+Idle timeout is **9500 ms**, checked every **250 ms**. A silent connection should
+therefore be removed about 9.5-9.75 seconds after its last frame, plus event-loop
+scheduling. Authentication must complete before the separate 8-second hello
+window expires. The team's 3-second application heartbeat keeps active clients
+alive. Removal of one stale socket does not stop unrelated connections. Real
+phone sleep/Wi-Fi loss can differ from a silent simulated client and needs the
+physical-device check below.
+
+## Verification
+
+Run `node --test` (Node.js 22+ for the built-in WebSocket test client). TLS tests
+generate temporary certificates with OpenSSL, verify HTTPS and WSS with a
+trusted CA, and reject a WSS connection without CA trust. Tests also cover salted
+hash storage, bad-password and guest rejection, second-session authorized
+history, reload from disk after server restart, and the real default ~10-second
+idle interval while other clients send messages. No test installs system trust.
+
+Physical acceptance still requires your devices:
+- Trust the demo CA and confirm HTTPS/WSS without warnings on all phones.
+- Log into the same account on a second phone and compare direct/group history.
+- Restart the laptop server and log in again; verify the same message IDs/history.
+- Disconnect Wi-Fi on one phone; confirm roster removal near ten seconds while
+  other phones continue chatting, then restore Wi-Fi and verify reconnect.
+
+This remains a classroom LAN server: local files are plaintext, accounts have
+no password-reset/recovery flow, and one Node process owns the data files.
