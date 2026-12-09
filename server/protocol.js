@@ -8,6 +8,8 @@ export function validateEnvelope(message) {
       if (typeof message[field] !== "string" || message[field] === "") return `Message requires ${field}.`;
     }
     if (message.text.length > 4000) return "Message text is too long.";
+    if (message.id.length > 128 || message.recipient.length > 30) return "Message ID or recipient is too long.";
+    if (!Number.isFinite(Date.parse(message.timestamp))) return "Message requires a valid timestamp.";
   }
   return null;
 }

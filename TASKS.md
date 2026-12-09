@@ -14,12 +14,12 @@
 ## Adham — Server / Networking
 
 - [x] Establish the Node.js and WebSocket baseline.
-- [ ] Create the laptop-hosted central server.
-- [ ] Accept and track multiple client connections.
-- [ ] Handle connect/disconnect events.
-- [ ] Receive, validate, and relay messages.
-- [ ] Document the local IP/port and firewall setup.
-- [ ] Expose real-time server metrics/statistics for monitoring and debugging.
+- [x] Create the laptop-hosted central server.
+- [x] Accept and track multiple client connections.
+- [x] Handle connect/disconnect events.
+- [x] Receive, validate, and relay messages.
+- [x] Document the local IP/port and firewall setup.
+- [x] Expose real-time server metrics/statistics for monitoring and debugging.
 - [ ] Test reachability from phones on local Wi-Fi.
 
 ## Yassin — Client Communication

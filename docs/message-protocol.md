@@ -43,3 +43,31 @@ Do not silently change field names in only one component. After agreement, updat
 The final report must compare JSON against compact protocol using at least 10 samples per metric.
 
 The server's send count does not confirm client receipt. Adham and Yassin own the recipient acknowledgement and replay policy. Use direct routing, disconnect and reconnect checks before calling delivery ready.
+
+## Server receipt extension and validation (Adham)
+
+The initial JSON `hello` may include `receiptAcks: true`. Welcome includes
+`deliveryMode` as `receipt` or `socket`. This is optional and does not change
+Yassin's current V1 client behavior. In receipt mode, the recipient sends
+`{"type":"receipt","id":"original-message-id"}` in the selected codec after
+accepting/displaying a message. Only an in-flight message sent to that session
+may be acknowledged. It stays pending until the receipt is persisted and is
+replayed on reconnect otherwise. Deduplicate by original ID and acknowledge
+replayed messages too. There is no timed resend while the same session remains
+connected. Legacy socket mode still marks delivery after a socket write.
+
+Server sender identity comes from hello, not the submitted sender field.
+Usernames are unique while online, at most 24 characters, exclude control
+characters and the `group:` prefix. Identity is self-asserted on this demo LAN;
+this is not account authentication. Unknown direct recipients must connect once
+before messages can be queued for them. Group sends require membership.
+Message IDs have a maximum of 128 characters; conflicting reuse is rejected.
+Timestamps must parse as dates; message text has a 4000-character limit.
+Event frames are limited to 64 KiB. Errors include the request `id`/`name` when
+available so Yassin can correlate simultaneous requests.
+
+Application pings must arrive within 15 seconds; Yassin's 3-second heartbeat
+meets this. Hello must arrive within 8 seconds. Metrics retain their original
+fields and add `acknowledgedMessages`, the count of persisted recipient receipts
+since this process started. `deliveredMessages` still counts socket sends,
+including replay; it must not be described as proven recipient delivery.

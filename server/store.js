@@ -41,7 +41,7 @@ export class MessageStore {
     return [message.recipient];
   }
   async saveMessage(message) {
-    if (this.data.messages.some((item) => item.id === message.id)) return false;
+    if (this.data.messages.some((item) => item.id === message.id)) { await this.#writes; return false; }
     this.data.messages.push({ ...message, deliveredTo: [] });
     await this.persist();
     return true;
