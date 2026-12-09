@@ -3,6 +3,8 @@ import { composeMessage, conversationFor, createConversations, transcriptText } 
 const byId = id => document.getElementById(id);
 const usernameInput = byId("username");
 const connectButton = byId("connectBtn");
+const accountMode = byId("accountMode");
+const passwordInput = byId("password");
 const conversation = byId("conversation");
 const composer = byId("messageInput");
 const messages = byId("messages");
@@ -13,6 +15,8 @@ const unread = new Map();
 const drafts = new Map();
 let username = "";
 let connected = false;
+let hasSession = false;
+let connecting = false;
 let selected = "";
 let chats = createConversations("");
 
@@ -107,13 +111,24 @@ function setConnectionState(value) {
   connected = Boolean(value);
   byId("statusDot").classList.toggle("connected", connected);
   byId("statusDot").classList.toggle("disconnected", !connected);
-  byId("statusText").textContent = connected ? "Connected" : "Disconnected";
-  connectButton.textContent = connected ? "Disconnect" : "Connect";
-  usernameInput.disabled = connected;
-  byId("protocol").disabled = connected;
+  byId("statusText").textContent = connected ? "Connected" : hasSession ? "Reconnecting…" : "Disconnected";
   if (!connected) updateMetrics(null);
-  hint.textContent = connected ? `Connected as ${username} · ${window.chatTransport ? "Live" : "Local preview"}` : "Connect to send messages.";
+  hint.textContent = connected ? `Connected as ${username} · ${window.chatTransport ? "Live" : "Local preview"}`
+    : hasSession ? "Waiting for the connection to return." : "Connect to send messages.";
+  renderIdentityControls();
   renderControls();
+}
+
+function renderIdentityControls() {
+  const locked = connecting || hasSession;
+  const usesPassword = accountMode.value !== "guest";
+  byId("passwordField").hidden = !usesPassword || hasSession;
+  passwordInput.disabled = locked || !usesPassword;
+  passwordInput.autocomplete = accountMode.value === "register" ? "new-password" : "current-password";
+  usernameInput.disabled = accountMode.disabled = byId("protocol").disabled = locked;
+  connectButton.disabled = connecting;
+  connectButton.textContent = connecting ? "Connecting…" : hasSession ? "Disconnect"
+    : { guest: "Connect", login: "Log in", register: "Register" }[accountMode.value];
 }
 
 function receiveNetworkMessage(message) {
@@ -168,7 +183,10 @@ const previewTransport = {
 };
 
 function transport() { return window.chatTransport ?? previewTransport; }
-async function networkConnect(name, protocol) { return transport().connect(name, protocol); }
+async function networkConnect(name, protocol, credentials) {
+  if (credentials && !window.chatTransport) throw new Error("Account access requires a live server.");
+  return transport().connect(name, protocol, credentials);
+}
 async function networkDisconnect() { return transport().disconnect(); }
 async function networkSend(event) { return transport().send(event); }
 
@@ -183,11 +201,34 @@ Object.assign(window, {
   receiveNetworkHistory(batch) { for (const message of batch) receiveNetworkMessage(message); }
 });
 
-connectButton.addEventListener("click", async () => {
-  connectButton.disabled = true;
+accountMode.addEventListener("change", () => {
+  passwordInput.value = "";
+  renderIdentityControls();
+});
+
+function resetConversations(name) {
+  contacts.clear();
+  groups.clear();
+  unread.clear();
+  drafts.clear();
+  username = name;
+  chats = createConversations(name);
+  selected = "";
+  composer.value = "";
+  byId("groupForm").reset();
+  byId("groupPanel").open = false;
+  renderConversations();
+  renderHistory();
+}
+
+byId("identityForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (connecting) return;
   try {
-    if (connected) {
+    if (hasSession) {
       await networkDisconnect();
+      hasSession = false;
+      resetConversations("");
       setConnectionState(false);
       return;
     }
@@ -197,30 +238,30 @@ connectButton.addEventListener("click", async () => {
       usernameInput.focus();
       return;
     }
-    if (name !== username) {
-      contacts.clear();
-      groups.clear();
-      unread.clear();
-      drafts.clear();
-      username = name;
-      chats = createConversations(name);
-      selected = "";
-      composer.value = "";
-      byId("groupForm").reset();
-      byId("groupPanel").open = false;
-      renderConversations();
-      renderHistory();
+    const action = accountMode.value;
+    const credentials = action === "guest" ? undefined : { action, password: passwordInput.value };
+    if (credentials && !credentials.password) {
+      hint.textContent = "Enter your password.";
+      passwordInput.focus();
+      return;
     }
-    connectButton.textContent = "Connecting…";
     const protocol = byId("protocol").value;
-    byId("protocol").disabled = true;
-    if (await networkConnect(name, protocol) === false) throw new Error("Connection failed");
+    connecting = true;
+    renderIdentityControls();
+    resetConversations(name);
+    if (await networkConnect(name, protocol, credentials) === false) throw new Error("Connection failed.");
+    hasSession = true;
     setConnectionState(true);
-  } catch {
+  } catch (error) {
+    if (!hasSession) resetConversations("");
     setConnectionState(false);
-    hint.textContent = "Could not complete the connection action. Try again.";
+    hint.textContent = error.message === "Identify with hello first."
+      ? "This server is not ready for registration or login."
+      : error.message || "Could not connect. Try again.";
   } finally {
-    connectButton.disabled = false;
+    connecting = false;
+    passwordInput.value = "";
+    renderIdentityControls();
   }
 });
 

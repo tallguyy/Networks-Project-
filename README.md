@@ -60,14 +60,14 @@ Networks-Project-/
 - Agree on the message contract before wiring Yassin's networking implementation into the client.
 - Keep integration changes small and test them with multiple clients before merging to `main`.
 
-## Run the frontend preview
+## Run the messenger
 
 1. From the repository root, run `node --test` and `node server/server.js` with Node.js 20 or newer.
 2. Open `http://localhost:3000` in Chrome. Use the HTTP address so the browser can load the JavaScript modules.
-3. Enter a username, click **Connect**, and choose a conversation. Until the networking adapter is installed, the app displays **Local preview** and simulates direct replies.
+3. Choose **Username only** and connect two browser tabs with different names. Select a contact to exchange live messages. You can choose JSON or Compact before connecting.
 4. For a phone check, connect the phone to the same Wi-Fi and open `http://<laptop-LAN-IP>:3000`.
 
-The team’s two extensions are **group chat** and **user registration with persistent storage**. Users register and log in with hashed passwords, keep accepted messages across server restarts, and retrieve full message history across devices. See [the team handoff](docs/team-handoff.md).
+The team’s chosen extensions are **group chat** and **user registration with persistent storage**. The account forms and client handshake are ready. Server authentication, cross-device history, and HTTPS for account access on phones remain to be integrated. See [the team handoff](docs/team-handoff.md).
 
 ## Local-network testing notes
 

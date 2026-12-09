@@ -8,7 +8,7 @@
 - [x] Preserve multiline text, tabs, and special characters in the composer.
 - [x] Provide roster, group, and history hooks for Yassin's transport.
 - [x] Add JSON/Compact selection, server metrics display, three-member group validation, and conversation export.
-- [ ] Add user registration and login password UI for persistent-account authentication.
+- [x] Add user registration and login password UI for persistent-account authentication.
 - [ ] Preserve UI behavior while Yassin replaces demo networking.
 - [ ] Verify frontend behavior with real messages after integration.
 

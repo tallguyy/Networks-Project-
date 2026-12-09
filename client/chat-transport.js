@@ -37,12 +37,19 @@ function buildRoster(users, online) {
   }));
 }
 
-function buildHelloPayload(session) {
-  return {
-    type: "hello",
+function buildHelloPayload(session, isReconnect) {
+  const { credentials } = session;
+  return stripUndefined({
+    type: credentials ? (isReconnect ? "login" : credentials.action) : "hello",
     username: session.username,
-    protocol: session.protocol
-  };
+    protocol: session.protocol,
+    password: credentials?.password
+  });
+}
+
+function canSendCredentials(url) {
+  const { protocol, hostname } = new URL(url);
+  return protocol === "wss:" || (protocol === "ws:" && ["localhost", "127.0.0.1", "[::1]"].includes(hostname));
 }
 
 export function createChatTransport({
@@ -424,7 +431,11 @@ export function createChatTransport({
     return new Promise((resolve, reject) => {
       let currentSocket;
       try {
-        currentSocket = createSocket(getUrl());
+        const url = getUrl();
+        if (targetSession.credentials && !canSendCredentials(url)) {
+          throw new Error("Account access requires HTTPS on phones. Use username-only mode for the current LAN demo.");
+        }
+        currentSocket = createSocket(url);
       } catch (error) {
         reject(error instanceof Error ? error : new Error("Failed to open WebSocket."));
         return;
@@ -446,8 +457,8 @@ export function createChatTransport({
       currentSocket.addEventListener("open", () => {
         if (socket !== currentSocket) return;
         try {
-          // hello is always sent as plain JSON before switching codecs
-          currentSocket.send(JSON.stringify(buildHelloPayload(targetSession)));
+          // Session requests use JSON before the server switches codecs.
+          currentSocket.send(JSON.stringify(buildHelloPayload(targetSession, isReconnect)));
         } catch {
           closeSocket();
           finishHandshake(false, "Failed to send handshake.");
@@ -480,7 +491,11 @@ export function createChatTransport({
     });
   }
 
-  function connect(username, protocol = "json") {
+  function connect(username, protocol = "json", credentials) {
+    if (credentials && (!["register", "login"].includes(credentials.action) ||
+        typeof credentials.password !== "string" || !credentials.password.length)) {
+      return Promise.reject(new Error("Enter your password and choose Log in or Register."));
+    }
     disconnect();
 
     manualClose = false;
@@ -488,7 +503,8 @@ export function createChatTransport({
 
     const targetSession = {
       username,
-      protocol: protocol === "compact" ? "compact" : "json"
+      protocol: protocol === "compact" ? "compact" : "json",
+      credentials: credentials && { action: credentials.action, password: credentials.password }
     };
 
     return openConnection(targetSession, false);

@@ -19,6 +19,13 @@
 
 JSON carries a JSON object. Compact starts with `C2:` and carries URL-encoded key/value fields. Field prefixes are `s.` for strings, `n.` for finite numbers, repeated `a.` keys for string arrays, and `e.` with an empty value for an empty array. Compact is the selector name. Measure actual frame sizes for both formats, including Unicode and whitespace.
 
+## Account handshake
+
+- Account mode sends an initial JSON frame with `type: "register"` or `type: "login"`, plus `username`, `password`, and `protocol`. Registration opens the first session. Later reconnects use `login`.
+- The server should send `welcome` only after accepting credentials. On rejection, send `{ "type": "error", "message": "Invalid credentials." }` without creating a session. After confirmation, replay authorized history as normal `message` events with their original IDs. Keep welcome and subsequent events in the selected codec.
+- The browser sends credentials only over WSS or on loopback for development. Serve the phone-facing account demo over HTTPS with WebSocket upgrade support. The server must hash passwords and avoid logging them.
+- This account contract is implemented in the client. The server still needs the account handlers and full-history replay.
+
 ## Current UI assumptions
 
 The UI submits the full message envelope, including ID and recipient. Keep the original ID on retry or replay. The server sets the sender from its session.
