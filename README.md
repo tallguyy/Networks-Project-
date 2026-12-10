@@ -6,7 +6,7 @@
 
 ## Project description
 
-This is a small real-time messaging system for a live TA demonstration. A laptop runs a central server and phones use a mobile-friendly web client over the same local Wi-Fi network. It demonstrates network/link, transport, and application-layer concepts in one working system.
+A laptop runs the chat server, and phones connect through their browsers on the same local network. Users can send private and group messages over WebSockets using either JSON or Compact encoding.
 
 ## Architecture
 

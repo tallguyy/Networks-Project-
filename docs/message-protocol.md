@@ -1,7 +1,5 @@
 # Message Protocol
 
-> **Status: V1 implementation contract.** Mohab should own any future revisions and keep tests synchronized.
-
 ## Message example
 
 ```json
