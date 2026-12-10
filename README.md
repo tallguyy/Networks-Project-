@@ -74,5 +74,5 @@ The team’s chosen extensions are **group chat** and **user registration with p
 ## Report and testing
 
 - [Final three-page project report](reports/CSEN503-project-report.pdf)
-- [Raw benchmark results](reports/mohab-metrics.json), measured on localhost
-- [Test commands and four-phone demo checklist](docs/mohab-protocol-testing.md)
+- Run `node --test` for the automated checks.
+- Run `node tools/mohab-benchmark.mjs reports/mohab-metrics.json` to collect fresh local benchmark samples.
