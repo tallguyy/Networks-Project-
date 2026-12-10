@@ -43,8 +43,21 @@ function buildHelloPayload(session, isReconnect) {
     type: credentials ? (isReconnect ? "login" : credentials.action) : "hello",
     username: session.username,
     protocol: session.protocol,
-    password: credentials?.password
+    password: credentials?.password,
+    receiptAcks: true
   });
+}
+
+function shouldAcknowledgeMessage(event, username) {
+  if (!event || typeof event.id !== "string" || !event.id) return false;
+  if (typeof event.sender !== "string" || typeof event.text !== "string") return false;
+  if (typeof event.recipient === "string" && event.recipient.length > 0) {
+    if (event.recipient.startsWith("group:")) {
+      return event.sender !== username;
+    }
+    return event.recipient === username;
+  }
+  return event.sender !== username;
 }
 
 function canSendCredentials(url) {
@@ -67,6 +80,8 @@ export function createChatTransport({
   let socket = null;
   let activeProtocol = "json";
   let requestedProtocol = "json";
+  let activeUsername = "";
+  let receiptMode = false;
   let handshaked = false;
   let notifiedConnected = false;
   let manualClose = false;
@@ -308,10 +323,21 @@ export function createChatTransport({
     attemptReconnect();
   }
 
+  function sendReceipt(id) {
+    if (!receiptMode || !socket || !handshaked) return;
+    if (socket.readyState !== undefined && socket.readyState !== 1) return;
+    try {
+      socket.send(encodeFrame({ type: "receipt", id }, activeProtocol));
+    } catch {
+      handleConnectionDrop("Failed to send receipt.", true);
+    }
+  }
+
   function handleConnectionDrop(reason, shouldClose = false) {
     const wasManual = manualClose;
     const wasNotified = notifiedConnected;
     stopHeartbeat();
+    receiptMode = false;
     handshaked = false;
     notifiedConnected = false;
     if (shouldClose) closeSocket();
@@ -342,11 +368,13 @@ export function createChatTransport({
       return;
     }
 
-    if (typeof event.id === "string" && settleRequest(findRequest("ack", event.id), false, reason)) {
+    if (typeof event.id === "string") {
+      settleRequest(findRequest("ack", event.id), false, reason);
       return;
     }
 
-    if (typeof event.name === "string" && settleRequest(findRequest("group.created", event.name), false, reason)) {
+    if (typeof event.name === "string") {
+      settleRequest(findRequest("group.created", event.name), false, reason);
       return;
     }
 
@@ -369,6 +397,10 @@ export function createChatTransport({
           attachNetworkListeners();
         }
         activeProtocol = requestedProtocol;
+        activeUsername = typeof event.username === "string" && event.username.length > 0
+          ? event.username
+          : (session?.username || "");
+        receiptMode = event.deliveryMode === "receipt";
         handshaked = true;
         reconnectAttempts = 0;
         startHeartbeat(socket);
@@ -412,6 +444,25 @@ export function createChatTransport({
 
       case "message":
         hooks.receiveNetworkMessage(event);
+        if (receiptMode && shouldAcknowledgeMessage(event, activeUsername)) {
+          sendReceipt(event.id);
+        }
+        break;
+
+      case "history":
+        if (Array.isArray(event.messages)) {
+          hooks.receiveNetworkHistory(event.messages);
+          if (receiptMode) {
+            for (const item of event.messages) {
+              if (shouldAcknowledgeMessage(item, activeUsername)) {
+                sendReceipt(item.id);
+              }
+            }
+          }
+        }
+        break;
+
+      case "history.complete":
         break;
 
       case "error":
@@ -426,6 +477,8 @@ export function createChatTransport({
   function openConnection(targetSession, isReconnect) {
     requestedProtocol = targetSession.protocol;
     activeProtocol = "json";
+    activeUsername = "";
+    receiptMode = false;
     handshaked = false;
 
     return new Promise((resolve, reject) => {
@@ -518,6 +571,8 @@ export function createChatTransport({
     cancelReconnectTimer();
     detachNetworkListeners();
     stopHeartbeat();
+    activeUsername = "";
+    receiptMode = false;
     handshaked = false;
     notifiedConnected = false;
     finishHandshake(false, "Disconnected by user.");
