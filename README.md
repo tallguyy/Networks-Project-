@@ -49,10 +49,10 @@ Networks-Project-/
 ├── .gitignore
 ├── client/             # Browser UI, networking adapter, and shared codec
 ├── server/             # WebSocket server, accounts, and persistence
-├── docs/               # Protocol details and test procedures
+├── docs/               # Message protocol specification
 ├── test/               # Automated tests
-├── tools/              # Benchmark runner and PDF report generator
-└── reports/            # Final PDF and raw measurements
+├── tools/              # Benchmark runner
+└── reports/            # Final project report
 ```
 
 ## Run the messenger
