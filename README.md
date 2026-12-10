@@ -62,7 +62,7 @@ Networks-Project-/
 
 ## Run the messenger
 
-1. From the repository root, run `node --test` and `node server/server.js` with Node.js 20 or newer.
+1. From the repository root, run `node --test` and `node server/server.js` with Node.js 22 or newer. No npm packages are required.
 2. Open `http://localhost:3000` in Chrome. Use the HTTP address so the browser can load the JavaScript modules.
 3. Choose **Register** the first time and use a password of at least 8 characters. Create two accounts in separate tabs to exchange live messages. Choose JSON or Compact before connecting.
 4. For testing on phones, follow the [secure LAN setup](server/README.md#secure-phone-access-httpswss) and use the HTTPS address. If upgrading from the old username-only demo, start with a fresh data file as described in the server README.
@@ -72,7 +72,7 @@ The team’s chosen extensions are **group chat** and **user registration with p
 ## Local-network testing notes
 
 - Use the laptop's LAN IPv4 address, not `localhost`, on phones.
-- Confirm the firewall permits the chosen server port (**TBD** until implementation).
+- Confirm the firewall permits the chosen server port on the trusted demo network.
 - Avoid guest/client-isolated Wi-Fi networks.
 - Test connection, concurrent sends, reconnect, and an unavailable server before the demo.
 
@@ -96,6 +96,6 @@ The supplied course brief additionally requires the team to plan for:
 - a maximum three-page, bullet-point PDF design document (the README may be used as its source); and
 - meaningful GitHub contributions and oral-defense readiness from every team member.
 
-Use the team handoff to coordinate benchmarks and record results from the integrated app.
+Read the [three-page project report](reports/CSEN503-project-report.pdf) and [raw benchmark results](reports/mohab-metrics.json). The reported benchmark ran on localhost. Use the team handoff and demo checklist for the physical-device rehearsal.
 
 See [docs/demo-checklist.md](docs/demo-checklist.md) for the run-of-show.

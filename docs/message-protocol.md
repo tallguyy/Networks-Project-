@@ -15,7 +15,7 @@
 }
 ```
 
-`recipient` may be a username or `group:<group-name>`. Open a WebSocket at the same host and port as the frontend. Send the initial `hello` as plain JSON, for example `{"type":"hello","username":"Adam","protocol":"compact"}`. The server switches codecs before sending `welcome`. Use the browser-compatible codec in `client/chat-codec.js` for subsequent frames.
+`recipient` may be a username or `group:<group-name>`. Open a WebSocket at the same host and port as the frontend. Send the initial `register` or `login` event as JSON. The server switches codecs before sending `welcome`. Use the browser-compatible codec in `client/chat-codec.js` for subsequent frames.
 
 JSON carries a JSON object. Compact starts with `C2:` and carries URL-encoded key/value fields. Field prefixes are `s.` for strings, `n.` for finite numbers, repeated `a.` keys for string arrays, and `e.` with an empty value for an empty array. Compact is the selector name. Measure actual frame sizes for both formats, including Unicode and whitespace.
 
@@ -52,9 +52,8 @@ The server's send count does not confirm client receipt. Adham and Yassin own th
 
 ## Server receipt extension and validation (Adham)
 
-The initial JSON `hello` may include `receiptAcks: true`. Welcome includes
-`deliveryMode` as `receipt` or `socket`. This is optional and does not change
-Yassin's current V1 client behavior. In receipt mode, the recipient sends
+The browser includes `receiptAcks: true` in the initial JSON `register` or `login`.
+Welcome reports `deliveryMode` as `receipt` or `socket`. In receipt mode, the recipient sends
 `{"type":"receipt","id":"original-message-id"}` in the selected codec after
 accepting/displaying a message. Only an in-flight message sent to that session
 may be acknowledged. It stays pending until the receipt is persisted and is
@@ -62,18 +61,16 @@ replayed on reconnect otherwise. Deduplicate by original ID and acknowledge
 replayed messages too. There is no timed resend while the same session remains
 connected. Legacy socket mode still marks delivery after a socket write.
 
-Server sender identity comes from hello, not the submitted sender field.
-Usernames are unique while online, at most 24 characters, exclude control
-characters and the `group:` prefix. Identity is self-asserted on this demo LAN;
-this is not account authentication. Unknown direct recipients must connect once
-before messages can be queued for them. Group sends require membership.
+The server uses the authenticated account as sender. Account names are at most
+24 characters and exclude control characters and the `group:` prefix.
+Direct recipients must be known accounts. Group sends require membership.
 Message IDs have a maximum of 128 characters; conflicting reuse is rejected.
 Timestamps must parse as dates; message text has a 4000-character limit.
 Event frames are limited to 64 KiB. Errors include the request `id`/`name` when
 available so Yassin can correlate simultaneous requests.
 
-Application pings must arrive within 15 seconds; Yassin's 3-second heartbeat
-meets this. Hello must arrive within 8 seconds. Metrics retain their original
+The authenticated connection idle deadline is 9.5 seconds. The browser pings
+every 3 seconds. Initial authentication must complete within 8 seconds. Metrics retain their original
 fields and add `acknowledgedMessages`, the count of persisted recipient receipts
 since this process started. `deliveredMessages` still counts socket sends,
 including replay; it must not be described as proven recipient delivery.
