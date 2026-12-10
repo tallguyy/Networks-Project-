@@ -46,19 +46,14 @@ The integration contract appears in [docs/message-protocol.md](docs/message-prot
 ```text
 Networks-Project-/
 ├── README.md
-├── TASKS.md
 ├── .gitignore
-├── client/             # Adam's mobile-friendly frontend
-├── server/             # Adham's future server implementation
-└── docs/               # Architecture, protocol, integration, and demo notes
+├── client/             # Browser UI, networking adapter, and shared codec
+├── server/             # WebSocket server, accounts, and persistence
+├── docs/               # Protocol details and test procedures
+├── test/               # Automated tests
+├── tools/              # Benchmark runner and PDF report generator
+└── reports/            # Final PDF and raw measurements
 ```
-
-## Development workflow
-
-- Keep `main` stable and integrated.
-- Use focused feature branches: `adam/frontend`, `adham/server`, `yassin/client-networking`, and `mohab/protocol-testing`.
-- Agree on the message contract before wiring Yassin's networking implementation into the client.
-- Keep integration changes small and test them with multiple clients before merging to `main`.
 
 ## Run the messenger
 
@@ -76,26 +71,8 @@ The team’s chosen extensions are **group chat** and **user registration with p
 - Avoid guest/client-isolated Wi-Fi networks.
 - Test connection, concurrent sends, reconnect, and an unavailable server before the demo.
 
-## Demo requirements
+## Report and testing
 
-- Reachable laptop server on local Wi-Fi.
-- At least two connected phone clients.
-- Real-time messages with sender and timestamp.
-- Clear connection/disconnection behavior.
-- A short explanation of network, transport, and application-layer roles.
-- A live flow that completes within the course's five-minute demo window.
-
-## Course deliverable planning
-
-The supplied course brief additionally requires the team to plan for:
-
-- at least two application-layer protocol implementations/comparisons;
-- two additional features chosen by the team;
-- real-time server metrics/statistics for monitoring and debugging;
-- three reported performance metrics, including at least one comparison related to an additional feature;
-- a maximum three-page, bullet-point PDF design document (the README may be used as its source); and
-- meaningful GitHub contributions and oral-defense readiness from every team member.
-
-Read the [three-page project report](reports/CSEN503-project-report.pdf) and [raw benchmark results](reports/mohab-metrics.json). The reported benchmark ran on localhost. Use the team handoff and demo checklist for the physical-device rehearsal.
-
-See [docs/demo-checklist.md](docs/demo-checklist.md) for the run-of-show.
+- [Final three-page project report](reports/CSEN503-project-report.pdf)
+- [Raw benchmark results](reports/mohab-metrics.json), measured on localhost
+- [Test commands and four-phone demo checklist](docs/mohab-protocol-testing.md)

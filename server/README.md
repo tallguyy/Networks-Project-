@@ -19,11 +19,8 @@ duplicate registration, and username-only `hello` are rejected. Auth attempts
 are bounded per socket/address and in concurrent work. Multiple devices can
 log into the same account; the online roster deduplicates usernames.
 
-The current integration frontend already sends register/login/password/protocol.
-Use its Log in or Register modes. Its legacy username-only mode is intentionally
-rejected. This server branch does not copy or change the team's frontend files;
-merge the server changes with `integration/full-messaging-system` for the latest
-account UI. Compatibility was checked with that branch's actual transport.
+Use **Log in** or **Register** in the browser client. Both modes send credentials
+and the selected protocol to this server.
 
 ## Secure phone access (HTTPS/WSS)
 
