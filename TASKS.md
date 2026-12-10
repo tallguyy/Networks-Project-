@@ -27,11 +27,11 @@
 ## Yassin — Client Communication
 
 - [x] Define the WebSocket adapter contract and provide the shared codec.
-- [ ] Replace Adam's demo `networkConnect(username)`, `networkDisconnect()`, and `networkSend(message)` implementations.
-- [ ] Deliver incoming messages to `window.receiveNetworkMessage(...)`.
-- [ ] Send register/login credentials on connect and load returned history via `window.receiveNetworkHistory(...)`.
-- [ ] Update the UI with `window.setConnectionState(false)` on connection loss.
-- [ ] Add agreed reconnect/error behavior (**TBD**).
+- [x] Replace Adam's demo `networkConnect(username)`, `networkDisconnect()`, and `networkSend(message)` implementations.
+- [x] Deliver incoming messages to `window.receiveNetworkMessage(...)`.
+- [x] Send register/login credentials on connect and load returned history via `window.receiveNetworkHistory(...)`.
+- [x] Update the UI with `window.setConnectionState(false)` on connection loss.
+- [x] Add agreed reconnect/error behavior (heartbeat, auto-reconnect with login, offline retry queue, and recipient receipt acknowledgements).
 - [ ] Test from multiple phones.
 
 ## Mohab — Protocols / Testing / Integration
@@ -49,9 +49,9 @@
 ## Shared integration tasks
 
 - [x] Define the baseline stack and message events.
-- [ ] Finalize recipient acknowledgements and reconnect error behavior.
-- [ ] Integrate Yassin's real networking with Adam's UI hooks.
-- [ ] Verify server relay with at least two clients.
+- [x] Finalize recipient acknowledgements and reconnect error behavior.
+- [x] Integrate Yassin's real networking with Adam's UI hooks.
+- [x] Verify server relay with at least two clients.
 - [ ] Record laptop IP, port, and Wi-Fi setup for the demo.
 - [x] Select group chat and user registration with persistent storage as the two additional features.
 - [ ] Collect performance results for three agreed metrics (**TBD**).
