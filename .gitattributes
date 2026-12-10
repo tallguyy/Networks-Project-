@@ -1,0 +1,2 @@
+# Preserve PDF cross-reference offsets on Windows and in GitHub archives.
+*.pdf binary
